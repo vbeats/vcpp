@@ -50,6 +50,10 @@ BillingModel: 48时段对应电价, 起止时间 + BillingSection集合对应索
 
 > 不同厂商主板不一定严格按照标准协议实现 不兼容的地方额外定义 ProtocolCmd.protocols 单独处理
 
+## issue
+
+> 云快充文档中多处样例报文数据长度与实际不符 , 按实际情况矫正
+
 ## 报文demo
 
 [云快充](doc/云快充.md)
