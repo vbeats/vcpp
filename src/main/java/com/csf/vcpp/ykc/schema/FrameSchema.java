@@ -10,7 +10,9 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 帧字段序列（消息体结构描述）。
@@ -91,6 +93,9 @@ public final class FrameSchema {
 				long raw = readUnsigned(body, length);
 				return new YkcSchemaValue(field.getName(), bits(raw, length * 8));
 			}
+			case RECORDS -> {
+				return new YkcSchemaValue(field.getName(), readRecords(body, field));
+			}
 			default -> {
 				body.skipBytes(length);
 				return null;
@@ -98,8 +103,35 @@ public final class FrameSchema {
 		}
 	}
 
-	private Object apply(long raw, FrameField field) {
-		BigDecimal value = new BigDecimal(raw);
+	/**
+	 * 循环解析记录组：每条记录按组内字段顺序读取，剩余字节不足一条记录时结束
+	 */
+	private List<Object> readRecords(ByteBuf body, FrameField field) {
+		FrameField[] group = field.getGroupFields();
+		int recordLength = 0;
+		for (FrameField sub : group) {
+			recordLength += Math.max(sub.getLength(), 0);
+		}
+
+		List<Object> records = new ArrayList<>();
+		while (body.readableBytes() >= recordLength) {
+			Map<String, Object> record = new LinkedHashMap<>();
+			for (FrameField sub : group) {
+				int length = sub.getLength() < 0 ? body.readableBytes() : sub.getLength();
+				if (body.readableBytes() < length) {
+					break;
+				}
+				YkcSchemaValue value = readOne(body, length, sub);
+				if (value != null) {
+					record.put(value.getName(), value.getValue());
+				}
+			}
+			records.add(record);
+		}
+		return records;
+	}
+
+	private Object apply(long raw, FrameField field) {		BigDecimal value = new BigDecimal(raw);
 		if (field.getOffset() != null) {
 			value = value.add(field.getOffset());
 		}

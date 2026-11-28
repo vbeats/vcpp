@@ -3,6 +3,7 @@ package com.csf.vcpp.ykc.cmd.v15.down;
 import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
 import com.csf.vcpp.ykc.enums.FrameType;
+import com.csf.vcpp.ykc.enums.YkcVersion;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
 import com.csf.vcpp.ykc.model.YkcMsgData;
 import com.csf.vcpp.ykc.utils.YkcAckUtil;
@@ -30,7 +31,7 @@ public class YkcV15BillingModelVerifyDownCmd extends YkcCmdExecutor {
 		//  一律应答 不一致  让桩侧重新获取最新的 计费模型
 		msgBody.writeByte(0x01);  // 0x00 一致  0x01 不一致
 
-		ByteBuf res = YkcAckUtil.createAck(data.getSequence(), data.getEncryptFlag(), FrameType.BILLING_MODEL_VERIFY_ACK, msgBody);
+		ByteBuf res = YkcAckUtil.createAck(YkcVersion.of(versionLabel), data.getSequence(), data.getEncryptFlag(), FrameType.BILLING_MODEL_VERIFY_ACK, msgBody);
 
 		log.info("【云快充】{} ⬇️ 计费模型验证请求应答Hex: {}", versionLabel, new String(HexUtil.encodeHex(res.array())).toUpperCase());
 

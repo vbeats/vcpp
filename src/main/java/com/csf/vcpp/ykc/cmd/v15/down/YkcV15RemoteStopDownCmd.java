@@ -4,6 +4,7 @@ import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
+import com.csf.vcpp.ykc.enums.YkcVersion;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
 import com.csf.vcpp.ykc.model.YkcMsgData;
 import com.csf.vcpp.ykc.utils.YkcAckUtil;
@@ -31,7 +32,7 @@ public class YkcV15RemoteStopDownCmd extends YkcCmdExecutor { // 运营平台远
 
 		log.info("【云快充】{} ⬇️ 运营平台远程停机 - 桩号: {} 枪号: {}", versionLabel, BcdUtil.bcdBytesToHex(data.getDeviceNoBytes()), data.getGunNo());
 
-		ByteBuf res = YkcAckUtil.createAck(0, data.getEncryptFlag(), FrameType.REMOTE_STOP, msgBody);
+		ByteBuf res = YkcAckUtil.createAck(YkcVersion.of(versionLabel), data.getSequence(), data.getEncryptFlag(), FrameType.REMOTE_STOP, msgBody);
 
 		log.info("【云快充】{} ⬇️ 运营平台远程停机Hex: {}", versionLabel, new String(HexUtil.encodeHex(res.array())).toUpperCase());
 

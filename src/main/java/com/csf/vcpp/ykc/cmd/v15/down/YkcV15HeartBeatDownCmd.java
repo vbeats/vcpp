@@ -3,6 +3,7 @@ package com.csf.vcpp.ykc.cmd.v15.down;
 import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
 import com.csf.vcpp.ykc.enums.FrameType;
+import com.csf.vcpp.ykc.enums.YkcVersion;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
 import com.csf.vcpp.ykc.model.YkcMsgData;
 import com.csf.vcpp.ykc.utils.YkcAckUtil;
@@ -29,7 +30,7 @@ public class YkcV15HeartBeatDownCmd extends YkcCmdExecutor { // 心跳应答
 		msgBody.writeByte(data.getGunNo());
 		msgBody.writeByte(0);  // 固定 0
 
-		ByteBuf res = YkcAckUtil.createAck(data.getSequence(), data.getEncryptFlag(), FrameType.HEARTBEAT_ACK, msgBody);
+		ByteBuf res = YkcAckUtil.createAck(YkcVersion.of(versionLabel), data.getSequence(), data.getEncryptFlag(), FrameType.HEARTBEAT_ACK, msgBody);
 		log.info("【云快充】{} ⬇️ 心跳💓应答Hex: {}", versionLabel, new String(HexUtil.encodeHex(res.array())).toUpperCase());
 
 		channel.writeAndFlush(res);

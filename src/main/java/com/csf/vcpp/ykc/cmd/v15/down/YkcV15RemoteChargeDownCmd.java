@@ -4,6 +4,7 @@ import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
+import com.csf.vcpp.ykc.enums.YkcVersion;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
 import com.csf.vcpp.ykc.model.YkcMsgData;
 import com.csf.vcpp.ykc.utils.YkcAckUtil;
@@ -19,7 +20,7 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @Service
 @Slf4j
 @RequiredArgsConstructor
-@ProtocolCmd(value = FrameType.REMOTE_CHARGE, protocols = {V15, V16, V17, V18, V21})
+@ProtocolCmd(value = FrameType.REMOTE_CHARGE, protocols = {V15, V16, V17})
 public class YkcV15RemoteChargeDownCmd extends YkcCmdExecutor { // 运营平台远程控制启机
 
 	@Override
@@ -44,7 +45,7 @@ public class YkcV15RemoteChargeDownCmd extends YkcCmdExecutor { // 运营平台�
 
 		log.info("【云快充】{} ⬇️ 运营平台远程控制启机 - 交易流水号: {} 桩号: {} 枪号: {} ", versionLabel, data.getTradeNo(), deviceNo, data.getGunNo());
 
-		ByteBuf res = YkcAckUtil.createAck(0, data.getEncryptFlag(), FrameType.REMOTE_CHARGE, msgBody);
+		ByteBuf res = YkcAckUtil.createAck(YkcVersion.of(versionLabel), data.getSequence(), data.getEncryptFlag(), FrameType.REMOTE_CHARGE, msgBody);
 
 		log.info("【云快充】{} ⬇️ 运营平台远程控制启机Hex: {}", versionLabel, new String(HexUtil.encodeHex(res.array())).toUpperCase());
 

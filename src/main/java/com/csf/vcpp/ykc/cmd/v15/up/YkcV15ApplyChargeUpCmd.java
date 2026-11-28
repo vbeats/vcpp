@@ -1,21 +1,91 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
+import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.cmd.v15.down.YkcV15ApplyChargeDownCmd;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.executor.YkcUpAckCmd;
+import com.csf.vcpp.ykc.model.YkcMsgData;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.nio.charset.StandardCharsets;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
 /**
- * 0x31 申请启动充电（桩侧刷卡 / VIN 申请）→ 平台回复确认 0x32
+ * 0x31 充电桩主动申请启动充电（桩侧刷卡 / VIN 申请）→ 平台回复确认 0x32。
+ * <p>
+ * 文档 8.1：消息体 = 桩编号(7B) + 枪号(1B) + 启动方式(1B) + 是否需要密码(1B)
+ * + 账号或物理卡号(8B) + 输入密码(16B) + VIN码(17B)，<b>没有交易流水号</b>；
+ * 交易流水号由平台在 0x32 确认帧中生成。
+ * </p>
+ * <p>
+ * 0x32 确认帧消息体 = 交易流水号(16B) + 桩编号(7B) + 枪号(1B) + 逻辑卡号(8B)
+ * + 账户余额(4B) + 鉴权成功标志(1B) + 失败原因(1B)，共 38 字节。
+ * </p>
  */
+@Slf4j
 @Service
-@ProtocolCmd(value = FrameType.APPLY_CHARGE, protocols = {V15, V16, V17, V18, V21})
+@ProtocolCmd(value = FrameType.APPLY_CHARGE, protocols = {V15, V16, V17})
 public class YkcV15ApplyChargeUpCmd extends YkcUpAckCmd {
 
 	public YkcV15ApplyChargeUpCmd(YkcV15ApplyChargeDownCmd applyChargeDownCmd) {
-		super(FrameType.APPLY_CHARGE, applyChargeDownCmd, true);
+		super(FrameType.APPLY_CHARGE, applyChargeDownCmd, false);
+	}
+
+	@Override
+	protected void parseExtra(ByteBuf body, YkcMsgData data) {
+		byte startWay = body.readByte();       // 启动方式
+		byte needPassword = body.readByte();   // 是否需要密码
+		byte[] accountNo = new byte[8];
+		body.readBytes(accountNo);             // 账号/物理卡号
+		byte[] password = new byte[16];
+		body.readBytes(password);              // 输入密码
+		byte[] vin = new byte[17];
+		body.readBytes(vin);                   // VIN码
+
+		data.setAccountNoBytes(accountNo);
+
+		log.info("    启动方式: {}[{}] 是否需要密码: {} 账号/物理卡号: {} VIN: {}",
+				startWay, startWayDesc(startWay), needPassword == 0x01 ? "需要" : "不需要",
+				BcdUtil.bcdBytesToHex(accountNo), vinText(vin));
+	}
+
+	@Override
+	protected byte[] resultBytes(String versionLabel, YkcMsgData data) {
+		// 逻辑卡号(8B BCD) + 账户余额(4B BIN 小端) + 鉴权成功标志(1B) + 失败原因(1B)
+		ByteBuf buf = Unpooled.buffer(14);
+		buf.writeBytes(accountBytes(data));
+		buf.writeIntLE(0);   // 账户余额：由平台鉴权结果覆盖，默认 0
+		buf.writeByte(0x01); // 鉴权成功标志：0x01 成功
+		buf.writeByte(0x00); // 失败原因：无
+		return buf.array();
+	}
+
+	private byte[] accountBytes(YkcMsgData data) {
+		if (data.getAccountNoBytes() != null && data.getAccountNoBytes().length == 8) {
+			return data.getAccountNoBytes();
+		}
+		return new byte[8];
+	}
+
+	private String vinText(byte[] vin) {
+		if (HexUtil.encodeHexStr(vin).toUpperCase().startsWith("FF")) {
+			return "-";
+		}
+		return new String(vin, StandardCharsets.US_ASCII).replaceAll("\u0000+$", "");
+	}
+
+	private String startWayDesc(byte startWay) {
+		return switch (startWay) {
+			case 0x01 -> "1:账号";
+			case 0x02 -> "2:电卡号";
+			case 0x03 -> "3:VIN码";
+			default -> "-";
+		};
 	}
 }

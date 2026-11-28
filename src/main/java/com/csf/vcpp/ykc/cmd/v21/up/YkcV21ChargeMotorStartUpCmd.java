@@ -21,7 +21,7 @@ public class YkcV21ChargeMotorStartUpCmd extends YkcUpAckCmd {
 	}
 
 	@Override
-	protected byte[] resultBytes(YkcMsgData data) {
+	protected byte[] resultBytes(String versionLabel, YkcMsgData data) {
 		return new byte[]{0x00}; // 启动结果: 0x00 成功
 	}
 }

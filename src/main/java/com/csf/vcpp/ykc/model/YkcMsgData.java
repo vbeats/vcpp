@@ -45,4 +45,8 @@ public class YkcMsgData implements Serializable {
 	private List<BillingModel> billingModels; // 48时段计费模型
 
 	private String tradeNo; // 交易流水号
+
+	private byte[] accountNoBytes; // 账号/逻辑卡号 8字节（0x31/0xA1/0xA5 解析，0x32/0xA2/0xA6 回填）
+
+	private byte[] parallelSeqBytes; // 并充序号 6字节 BCD（0xA1 解析，0xA2 回填）
 }

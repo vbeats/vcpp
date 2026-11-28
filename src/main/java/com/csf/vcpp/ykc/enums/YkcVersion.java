@@ -54,8 +54,7 @@ public enum YkcVersion {
 			FrameType.CHARGING_BMS_STOP, FrameType.CHARGING_MOTOR_STOP,
 			FrameType.CHARGING_BMS_QA, FrameType.CHARGING_BMS_STATUS,
 			// ---------- 运营交互 ----------
-			FrameType.APPLY_CHARGE, FrameType.APPLY_CHARGE_ACK,
-			FrameType.REMOTE_CHARGE_ACK, FrameType.REMOTE_CHARGE,
+			// 注意：0x31~0x34（申请/远程启动充电）仅 V1.5~V1.7 支持，V1.8 起由 0xA5~0xA8 替代
 			FrameType.REMOTE_STOP_ACK, FrameType.REMOTE_STOP,
 			FrameType.TRADE_ACK,
 			FrameType.BALANCE_UPDATE_ACK, FrameType.BALANCE_UPDATE,
@@ -127,12 +126,23 @@ public enum YkcVersion {
 		frames.add(tradeRecordFrameType);
 
 		switch (version) {
-			case V15 -> frames.addAll(EnumSet.of(FrameType.QR_PREFIX, FrameType.QR_PREFIX_ACK));
+			case V15 -> {
+				// 0x31~0x34（申请/远程启动充电）仅 V1.5 ~ V1.7 支持，V1.8 起由 0xA5~0xA8 替代
+				frames.addAll(EnumSet.of(
+						FrameType.APPLY_CHARGE, FrameType.APPLY_CHARGE_ACK,
+						FrameType.REMOTE_CHARGE_ACK, FrameType.REMOTE_CHARGE,
+						FrameType.QR_PREFIX, FrameType.QR_PREFIX_ACK));
+			}
 			case V16 -> frames.addAll(EnumSet.of(
+					FrameType.APPLY_CHARGE, FrameType.APPLY_CHARGE_ACK,
+					FrameType.REMOTE_CHARGE_ACK, FrameType.REMOTE_CHARGE,
 					FrameType.QR_PREFIX, FrameType.QR_PREFIX_ACK,
 					FrameType.QR_SEND, FrameType.QR_SEND2, FrameType.QR_SEND_ACK));
 			case V17 -> {
-				// V1.7 相对 V1.6 只调整了交易记录帧
+				// 0x31~0x34 + 交易记录帧；V1.7 相对 V1.6 只调整了交易记录帧
+				frames.addAll(EnumSet.of(
+						FrameType.APPLY_CHARGE, FrameType.APPLY_CHARGE_ACK,
+						FrameType.REMOTE_CHARGE_ACK, FrameType.REMOTE_CHARGE));
 			}
 			case V18 -> frames.addAll(EnumSet.of(
 					FrameType.MAX_POWER, FrameType.MAX_POWER_ACK,

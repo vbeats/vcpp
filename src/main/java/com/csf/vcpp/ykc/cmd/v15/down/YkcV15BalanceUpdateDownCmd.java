@@ -15,6 +15,7 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 public class YkcV15BalanceUpdateDownCmd extends YkcPlatformDownCmd {
 
 	public YkcV15BalanceUpdateDownCmd() {
-		super(FrameType.BALANCE_UPDATE, false, false);
+		// 文档 8.9：消息体 = 桩编号(7B) + 枪号(1B) + 物理卡号(8B) + 修改后金额(4B)
+		super(FrameType.BALANCE_UPDATE, false, true);
 	}
 }

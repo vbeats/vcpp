@@ -15,6 +15,7 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 public class YkcV15RealTimeDataDownCmd extends YkcPlatformDownCmd {
 
 	public YkcV15RealTimeDataDownCmd() {
-		super(FrameType.REAL_TIME_DATA, true, true);
+		// 文档 7.1：消息体 = 桩编号(7B) + 枪号(1B)，没有交易流水号
+		super(FrameType.REAL_TIME_DATA, false, true);
 	}
 }

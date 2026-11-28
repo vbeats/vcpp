@@ -5,6 +5,7 @@ import com.csf.vcpp.annotation.ProtocolCmd;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.utils.CP56Time2aUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
+import com.csf.vcpp.ykc.enums.YkcVersion;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
 import com.csf.vcpp.ykc.model.YkcMsgData;
 import com.csf.vcpp.ykc.utils.YkcAckUtil;
@@ -35,7 +36,7 @@ public class YkcV15TimeSyncDownCmd extends YkcCmdExecutor {  // 对时设置
 
 		log.info("【云快充】{} ⬇️ 对时设置: 桩号 {}, 时间: {}", versionLabel, BcdUtil.bcdBytesToHex(data.getDeviceNoBytes()), now);
 
-		ByteBuf res = YkcAckUtil.createAck(0, data.getEncryptFlag(), FrameType.TIME_SYNC, msgBody);
+		ByteBuf res = YkcAckUtil.createAck(YkcVersion.of(versionLabel), data.getSequence(), data.getEncryptFlag(), FrameType.TIME_SYNC, msgBody);
 
 		log.info("【云快充】{} ⬇️ 对时设置Hex: {}", versionLabel, new String(HexUtil.encodeHex(res.array())).toUpperCase());
 

@@ -4,6 +4,7 @@ import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
+import com.csf.vcpp.ykc.enums.YkcVersion;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
 import com.csf.vcpp.ykc.model.YkcMsgData;
 import com.csf.vcpp.ykc.utils.YkcAckUtil;
@@ -28,7 +29,7 @@ public class YkcV15TradeDownCmd extends YkcCmdExecutor { // 交易记录确认
 		msgBody.writeBytes(BcdUtil.numStrToBcdBytes(data.getTradeNo()));
 		msgBody.writeByte(0x00); //0x00上传成功 0x01非法账单
 
-		ByteBuf res = YkcAckUtil.createAck(data.getSequence(), data.getEncryptFlag(), FrameType.TRADE_ACK, msgBody);
+		ByteBuf res = YkcAckUtil.createAck(YkcVersion.of(versionLabel), data.getSequence(), data.getEncryptFlag(), FrameType.TRADE_ACK, msgBody);
 		log.info("【云快充】{} ⬇️ 交易记录 {} - 交易记录确认Hex: {}", versionLabel, data.getTradeNo(), new String(HexUtil.encodeHex(res.array())).toUpperCase());
 		channel.writeAndFlush(res);
 	}

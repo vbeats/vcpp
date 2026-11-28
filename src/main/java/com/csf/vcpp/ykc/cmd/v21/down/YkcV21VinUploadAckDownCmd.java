@@ -15,6 +15,7 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V21;
 public class YkcV21VinUploadAckDownCmd extends YkcPlatformDownCmd {
 
 	public YkcV21VinUploadAckDownCmd() {
-		super(FrameType.VIN_UPLOAD_ACK, false, false);
+		// 文档 8.18：消息体 = 桩编号(7B) + 枪号(1B) + 鉴权成功标志(1B) + 交易流水号(16B)
+		super(FrameType.VIN_UPLOAD_ACK, false, true);
 	}
 }

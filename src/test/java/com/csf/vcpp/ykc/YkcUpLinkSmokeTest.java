@@ -55,12 +55,12 @@ class YkcUpLinkSmokeTest {
 		ByteBuf ack = (ByteBuf) outbound;
 		try {
 			assertEquals((byte) 0x68, ack.getByte(0));      // 起始符
-			assertEquals(4 + 15, ack.getByte(1));           // 数据长度 = 序列号2+加密1+类型1 + 消息体15
+			assertEquals(4 + 8, ack.getByte(1));            // 数据长度 = 序列号2+加密1+类型1 + 消息体8（桩号7+登录结果1，0x0C）
 			assertEquals((byte) 0x00, ack.getByte(4));      // 加密标志
 			assertEquals((byte) 0x02, ack.getByte(5));      // 帧类型 0x02 登录应答
 			assertEquals(DEVICE_NO_BCD, hex(ack, 6, 7));    // 桩号回显
 			assertEquals((byte) 0x00, ack.getByte(13));     // 登录结果：成功
-			assertEquals(23, ack.readableBytes());          // 起始符1 + 长度1 + 数据域19 + CRC2
+			assertEquals(16, ack.readableBytes());          // 起始符1 + 长度1 + 数据域12 + CRC2
 		} finally {
 			ack.release();
 		}

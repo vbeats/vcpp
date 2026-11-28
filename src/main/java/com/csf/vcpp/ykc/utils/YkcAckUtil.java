@@ -32,16 +32,10 @@ public final class YkcAckUtil {
 	}
 
 	/**
-	 * 组应答帧（V1.5 ~ V1.8：1 字节数据长度，无发送时间域）
-	 */
-	public static ByteBuf createAck(int sequence, byte encryptFlag, FrameType frameType, ByteBuf msgBody) {
-		return createAck(YkcVersion.V15, sequence, encryptFlag, frameType, msgBody);
-	}
-
-	/**
-	 * 按协议版本组应答帧。
+	 * 组应答帧。
 	 *
-	 * @param version    协议版本（决定数据长度域宽度与是否存在发送时间域）
+	 * @param version    协议版本（决定数据长度域宽度与是否存在发送时间域；V2.1 起帧结构为
+	 *                   2 字节长度域 + 7 字节 CP56Time2a 发送时间域，必须按版本组包，禁止混用 V1.x 帧头）
 	 * @param sequence   序列号
 	 * @param encryptFlag 加密标志
 	 * @param frameType  帧类型

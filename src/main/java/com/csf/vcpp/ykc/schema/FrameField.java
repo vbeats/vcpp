@@ -29,6 +29,8 @@ public final class FrameField {
 		BYTES,
 		/** 位标志，展示置位的位号 */
 		BITS,
+		/** 循环记录组：按组内字段重复解析到消息体结束 */
+		RECORDS,
 		/** 预留/跳过 */
 		SKIP
 	}
@@ -47,7 +49,14 @@ public final class FrameField {
 
 	private final String unit;
 
+	/** RECORDS 类型：组内字段（其余类型为 null） */
+	private final FrameField[] groupFields;
+
 	private FrameField(String name, Kind kind, int length, BigDecimal scale, BigDecimal offset, int decimals, String unit) {
+		this(name, kind, length, scale, offset, decimals, unit, null);
+	}
+
+	private FrameField(String name, Kind kind, int length, BigDecimal scale, BigDecimal offset, int decimals, String unit, FrameField[] groupFields) {
 		this.name = name;
 		this.kind = kind;
 		this.length = length;
@@ -55,6 +64,7 @@ public final class FrameField {
 		this.offset = offset;
 		this.decimals = decimals;
 		this.unit = unit;
+		this.groupFields = groupFields;
 	}
 
 	// ------------------------------------------------------------------ 构造
@@ -120,6 +130,14 @@ public final class FrameField {
 		return new FrameField(name, Kind.BITS, length, null, null, 0, null);
 	}
 
+	/**
+	 * 循环记录组：按 groupFields 的结构重复解析，直到消息体剩余字节不足一条记录。
+	 * 值为 {@code List<Map<String, Object>>}，每组一条（SKIP 字段不产生键值）。
+	 */
+	public static FrameField records(String name, FrameField... groupFields) {
+		return new FrameField(name, Kind.RECORDS, -1, null, null, 0, null, groupFields.clone());
+	}
+
 	public static FrameField skip(int length) {
 		return new FrameField("预留", Kind.SKIP, length, null, null, 0, null);
 	}
@@ -152,5 +170,9 @@ public final class FrameField {
 
 	public String getUnit() {
 		return unit;
+	}
+
+	public FrameField[] getGroupFields() {
+		return groupFields;
 	}
 }

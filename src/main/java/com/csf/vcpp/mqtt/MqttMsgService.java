@@ -4,6 +4,7 @@ import com.alibaba.fastjson2.JSON;
 import com.csf.vcpp.cmd.CmdMsg;
 import com.csf.vcpp.ykc.context.YkcServerContext;
 import com.csf.vcpp.ykc.enums.FrameType;
+import com.csf.vcpp.ykc.enums.YkcVersion;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
 import io.netty.channel.Channel;
 import lombok.RequiredArgsConstructor;
@@ -37,17 +38,18 @@ public class MqttMsgService {
 			return;
 		}
 
+		String versionLabel = cmdMsg.getVersionLabel();
+
+		// 启机指令按版本分流：V1.5~V1.7 使用 0x34，V1.8 起使用 0xA8（远程启机(二)）
 		FrameType frameType = switch (cmdMsg.getCmdType()) {
 			case LOGIN -> FrameType.LOGIN_ACK;
 			case BILLING_MODEL -> FrameType.BILLING_MODEL_ACK;
 			case TIME_SYNC -> FrameType.TIME_SYNC;
 			case RESTART -> FrameType.REMOTE_RESTART;
-			case START_CHARGE -> FrameType.REMOTE_CHARGE;
+			case START_CHARGE -> isV18Plus(versionLabel) ? FrameType.REMOTE_CHARGE2 : FrameType.REMOTE_CHARGE;
 			case PARALLEL_CHARGE -> FrameType.REMOTE_PARALLEL_CHARGE;
 			case STOP_CHARGE -> FrameType.REMOTE_STOP;
 		};
-
-		String versionLabel = cmdMsg.getVersionLabel();
 
 		YkcCmdExecutor cmdExecutor = YkcServerContext.EXECUTER_MAP.get(versionLabel + "_" + frameType.getType());
 		if (ObjectUtils.isEmpty(cmdExecutor)) {
@@ -56,5 +58,10 @@ public class MqttMsgService {
 		}
 
 		cmdExecutor.execute(channel, versionLabel, cmdExecutor.covertCmdData2YkcMsgData(cmdMsg));
+	}
+
+	private boolean isV18Plus(String versionLabel) {
+		return YkcVersion.isSupported(versionLabel)
+				&& (YkcVersion.V18 == YkcVersion.of(versionLabel) || YkcVersion.V21 == YkcVersion.of(versionLabel));
 	}
 }

@@ -5,6 +5,7 @@ import com.csf.vcpp.annotation.ProtocolCmd;
 import com.csf.vcpp.cmd.CmdMsg;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
+import com.csf.vcpp.ykc.enums.YkcVersion;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
 import com.csf.vcpp.ykc.model.YkcMsgData;
 import com.csf.vcpp.ykc.utils.YkcAckUtil;
@@ -36,7 +37,7 @@ public class YkcV15RemoteRestartDownCmd extends YkcCmdExecutor { // 远程重启
 
 		log.info("【云快充】{} ⬇️ 远程重启 - 桩号: {} ", versionLabel, deviceNo);
 
-		ByteBuf res = YkcAckUtil.createAck(0, data.getEncryptFlag(), FrameType.REMOTE_RESTART, msgBody);
+		ByteBuf res = YkcAckUtil.createAck(YkcVersion.of(versionLabel), data.getSequence(), data.getEncryptFlag(), FrameType.REMOTE_RESTART, msgBody);
 
 		log.info("【云快充】{} ⬇️ 远程重启Hex: {}", versionLabel, new String(HexUtil.encodeHex(res.array())).toUpperCase());
 

@@ -49,6 +49,9 @@ public abstract class YkcUpAckCmd extends YkcCmdExecutor {
 		body.readBytes(deviceNoBytes);
 		byte gunNo = body.readByte(); // 枪号
 
+		// 固定头之后的业务字段（启动方式/卡号/密码/VIN/并充序号等）由子类按帧结构解析
+		parseExtra(body, data);
+
 		// 上行消息体解析完毕，显式释放；后续应答使用新构造的消息体
 		YkcAckUtil.release(body);
 
@@ -56,7 +59,7 @@ public abstract class YkcUpAckCmd extends YkcCmdExecutor {
 		data.setDeviceNoBytes(deviceNoBytes);
 		data.setGunNo(gunNo);
 
-		byte[] resultBytes = resultBytes(data);
+		byte[] resultBytes = resultBytes(versionLabel, data);
 		data.setMsgBody(Unpooled.buffer(resultBytes.length).writeBytes(resultBytes));
 
 		log.info("【云快充】{} ⬆️ {} - 交易流水号: {} 桩号: {} 枪号: {}",
@@ -66,9 +69,17 @@ public abstract class YkcUpAckCmd extends YkcCmdExecutor {
 	}
 
 	/**
-	 * 确认消息体的结果字段；默认「成功 + 无原因」
+	 * 解析固定头（[交易流水号] + 桩编号 + 枪号）之后的业务字段；默认无后续字段。
+	 * 在消息体释放前调用，子类可将鉴权信息存入 {@code data} 供 {@link #resultBytes} 使用。
 	 */
-	protected byte[] resultBytes(YkcMsgData data) {
-		return new byte[]{0x00, 0x00};
+	protected void parseExtra(ByteBuf body, YkcMsgData data) {
+	}
+
+	/**
+	 * 确认消息体在「固定头 + 枪号」之后的结果字段（长度按帧结构定长）。
+	 * 子类必须按协议文档实现；默认不追加任何字段。
+	 */
+	protected byte[] resultBytes(String versionLabel, YkcMsgData data) {
+		return new byte[0];
 	}
 }

@@ -18,7 +18,7 @@ import static com.csf.vcpp.ykc.schema.FrameField.bcdHex;
 import static com.csf.vcpp.ykc.schema.FrameField.bcdText;
 import static com.csf.vcpp.ykc.schema.FrameField.bits;
 import static com.csf.vcpp.ykc.schema.FrameField.bytes;
-import static com.csf.vcpp.ykc.schema.FrameField.bytesRest;
+import static com.csf.vcpp.ykc.schema.FrameField.records;
 import static com.csf.vcpp.ykc.schema.FrameField.skip;
 import static com.csf.vcpp.ykc.schema.FrameField.uint;
 import static com.csf.vcpp.ykc.schema.YkcSchemaUpCmd.Topic.OPS;
@@ -82,17 +82,20 @@ public class YkcFrameSchemaRegistry {
 				uint("保存结果", 1),
 				uint("失败原因", 1)));
 
-		// 0x45 离线卡数据清除应答
+		// 0x45 离线卡数据清除应答：桩编号 + N×(物理卡号8 + 清除标记1 + 失败原因1)
 		def(FrameType.CARD_CLEAR_ACK, ALL, OPS, FrameSchema.of(
 				bcdHex("桩编号", 7),
-				uint("清除结果", 1),
-				uint("失败原因", 1)));
+				records("卡记录",
+						bcdHex("物理卡号", 8),
+						uint("清除标记", 1),
+						uint("失败原因", 1))));
 
-		// 0x47 卡数据查询响应（桩 -> 平台）
+		// 0x47 卡数据查询响应（桩 -> 平台）：桩编号 + N×(物理卡号8 + 查询结果1)，无卡数量字段
 		def(FrameType.CARD_QUERY_UP, ALL, OPS, FrameSchema.of(
 				bcdHex("桩编号", 7),
-				uint("卡数量", 1),
-				bytesRest("卡数据")));
+				records("卡记录",
+						bcdHex("物理卡号", 8),
+						uint("查询结果", 1))));
 	}
 
 	private void registerOpr() {
@@ -117,8 +120,13 @@ public class YkcFrameSchemaRegistry {
 	// ------------------------------------------------------------------ 平台设置类
 
 	private void registerSetting() {
-		// 0x51 充电桩工作参数设置应答
-		def(FrameType.PARAM_SETTING_ACK, ALL, OPS, FrameSchema.of(
+		// 0x51 充电桩工作参数设置应答：V1.5 ~ V1.7 为 桩编号7 + 设置结果1（无枪号）
+		def(FrameType.PARAM_SETTING_ACK, new String[]{V15, V16, V17}, OPS, FrameSchema.of(
+				bcdHex("桩编号", 7),
+				uint("设置结果", 1)));
+
+		// 0x51 功率修改应答：V1.8 起为 桩编号7 + 枪号1 + 设置结果1
+		def(FrameType.PARAM_SETTING_ACK, V18_21, OPS, FrameSchema.of(
 				bcdHex("桩编号", 7),
 				uint("枪号", 1),
 				uint("设置结果", 1)));
