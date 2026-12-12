@@ -22,6 +22,8 @@ import java.util.Set;
  *     <li>发送时间域：仅 V2.1 起存在（CP56Time2a，7 字节）。</li>
  *     <li>计费模型：V1.5 ~ V1.8 固定 4 段（尖峰平谷），深谷扩展为 5 段（按消息体长度识别）；V2.1 段数由「费率数量」字段决定。</li>
  *     <li>二维码：V1.5 补充协议 0xF0/0xF1；V1.6 补充协议 0x9C/0x9E + 0x9B；V2.1 为 0x5A/0x5B。</li>
+ *     <li>深谷电价（云电）方案：V1.x 全版本可选，计费模型应答 0x0B（替代 0x0A）、计费模型设置 0x85（替代 0x58）、
+ *     交易记录 0xB3（在 0x3B 基础上增加深谷 16 字节），应答帧 0x57 / 0x40 不变。</li>
  * </ul>
  */
 @Getter
@@ -125,6 +127,12 @@ public enum YkcVersion {
 		Set<FrameType> frames = EnumSet.copyOf(Frames.BASE);
 		frames.add(tradeRecordFrameType);
 
+		// 深谷电价（云电）方案：V1.x 全版本可选支持上行交易记录 0xB3。
+		// 下行 0x0B / 0x85 是 0x0A / 0x58 的深谷编码，由同一执行器按费率段数选择帧类型，不单独注册。
+		if (!version.variableBillingSections) {
+			frames.add(FrameType.DV_TRADE_UP);
+		}
+
 		switch (version) {
 			case V15 -> {
 				// 0x31~0x34（申请/远程启动充电）仅 V1.5 ~ V1.7 支持，V1.8 起由 0xA5~0xA8 替代
@@ -182,6 +190,27 @@ public enum YkcVersion {
 	 */
 	public boolean deepValleyCapable() {
 		return variableBillingSections || this == V15 || this == V16 || this == V17 || this == V18;
+	}
+
+	/**
+	 * 是否按深谷电价（云电）方案收发计费模型：V1.x 且费率段数为 5（尖/峰/平/谷/深谷）
+	 */
+	public boolean useDeepValleyFrames(int sectionCount) {
+		return !variableBillingSections && sectionCount == 5;
+	}
+
+	/**
+	 * 计费模型请求应答帧：深谷方案为 0x0B，否则 0x0A
+	 */
+	public FrameType billingModelAckFrame(int sectionCount) {
+		return useDeepValleyFrames(sectionCount) ? FrameType.DV_BILLING_MODEL_ACK : FrameType.BILLING_MODEL_ACK;
+	}
+
+	/**
+	 * 计费模型设置帧：深谷方案为 0x85，否则 0x58
+	 */
+	public FrameType billingModelSettingFrame(int sectionCount) {
+		return useDeepValleyFrames(sectionCount) ? FrameType.DV_BILLING_MODEL_SETTING : FrameType.BILLING_MODEL_SETTING;
 	}
 
 	private static final Set<String> LABELS = EnumSet.allOf(YkcVersion.class).stream()

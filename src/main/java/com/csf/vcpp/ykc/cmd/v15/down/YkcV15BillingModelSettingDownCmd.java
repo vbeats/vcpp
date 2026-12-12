@@ -45,18 +45,20 @@ public class YkcV15BillingModelSettingDownCmd extends YkcCmdExecutor { // 计费
 				? List.of()
 				: data.getBillingModels().stream().map(BillingModel::getSectionIndex).toList();
 
+		// V1.x 5 段（深谷方案）自动改用 0x85 下发，其余 0x58；桩应答均为 0x57
+		FrameType frameType = version.billingModelSettingFrame(sections.size());
 		ByteBuf msgBody = YkcBillingModelCodec.build(version, data.getDeviceNoBytes(), sections, rates);
 
 		log.info("""
-				【云快充】{} ⬇️ 计费模型设置 - 桩号: {}
+				【云快充】{} ⬇️ 计费模型设置(0x{}) - 桩号: {}
 				费率段数: {}
 				费率: {}
 				48时段电价: {}
 				---------------------------------
-				""", versionLabel, BcdUtil.bcdBytesToHex(data.getDeviceNoBytes()), sections.size(),
+				""", versionLabel, String.format("%02X", frameType.getType()), BcdUtil.bcdBytesToHex(data.getDeviceNoBytes()), sections.size(),
 				YkcBillingModelCodec.describe(sections), rates);
 
-		sendAck(channel, versionLabel, data, FrameType.BILLING_MODEL_SETTING, msgBody);
+		sendAck(channel, versionLabel, data, frameType, msgBody);
 	}
 
 	/**

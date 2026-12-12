@@ -149,6 +149,11 @@ public enum FrameType {
 
 	QR_PREFIX((short) 0xF0, "后台远程下发二维码前缀"), // ⬇️ v1.5补充
 	QR_PREFIX_ACK((short) 0xF1, "桩应答远程下发二维码前缀"), // ⬆️ v1.5补充
+
+	// -------------- 深谷电价(云电)方案, V1.x ------------------
+	DV_BILLING_MODEL_ACK((short) 0x0B, "计费模型请求应答(深谷)"), // ⬇️ 替代 0x0A
+	DV_TRADE_UP((short) 0xB3, "交易记录(深谷)"), // ⬆️ 替代 0x3B, 应答 0x40
+	DV_BILLING_MODEL_SETTING((short) 0x85, "计费模型设置(深谷)"), // ⬇️ 替代 0x58, 应答 0x57
 	;
 
 	private static final Map<Short, FrameType> lookup = new HashMap<>(64);

@@ -91,6 +91,19 @@ public class YkcV15TradeUpCmd extends YkcCmdExecutor { // 交易记录
 		// 谷金额
 		BigDecimal guAmount = new BigDecimal(body.readUnsignedIntLE()).multiply(new BigDecimal("0.0001")).setScale(4, RoundingMode.DOWN);
 
+		// 深谷（仅 0xB3 深谷电价方案）：深谷单价 / 深谷电量 / 计损深谷电量 / 深谷金额
+		BigDecimal deepValley = null;
+		BigDecimal deepValleyKwh = null;
+		BigDecimal deepValleySunKwh = null;
+		BigDecimal deepValleyAmount = null;
+		boolean deepValleyFrame = data.getFrameType() == FrameType.DV_TRADE_UP.getType();
+		if (deepValleyFrame) {
+			deepValley = new BigDecimal(body.readUnsignedIntLE()).multiply(new BigDecimal("0.00001")).setScale(5, RoundingMode.DOWN);
+			deepValleyKwh = new BigDecimal(body.readUnsignedIntLE()).multiply(new BigDecimal("0.0001")).setScale(4, RoundingMode.DOWN);
+			deepValleySunKwh = new BigDecimal(body.readUnsignedIntLE()).multiply(new BigDecimal("0.0001")).setScale(4, RoundingMode.DOWN);
+			deepValleyAmount = new BigDecimal(body.readUnsignedIntLE()).multiply(new BigDecimal("0.0001")).setScale(4, RoundingMode.DOWN);
+		}
+
 		// 电表总起值
 		byte[] meterStartBytes = new byte[5];
 		body.readBytes(meterStartBytes);
@@ -139,7 +152,7 @@ public class YkcV15TradeUpCmd extends YkcCmdExecutor { // 交易记录
 		long cardNo = body.readLongLE();
 
 		log.info("""
-				【云快充】{} ⬆️ 交易记录 - 交易流水号: {}
+				【云快充】{} ⬆️ 交易记录(0x{}) - 交易流水号: {}
 				桩号: {}
 				枪号: {}
 				开始时间: {}
@@ -160,6 +173,10 @@ public class YkcV15TradeUpCmd extends YkcCmdExecutor { // 交易记录
 				谷电量: {}°
 				计损谷电量: {}°
 				谷金额: {}
+				深谷单价: {}
+				深谷电量: {}°
+				计损深谷电量: {}°
+				深谷金额: {}
 				电表总起值: {}°
 				电表总止值: {}°
 				总电量: {}°
@@ -172,7 +189,7 @@ public class YkcV15TradeUpCmd extends YkcCmdExecutor { // 交易记录
 				物理卡号: {}
 				---------------------------------
 				""",
-			versionLabel, tradeNo, deviceNo, gunNo, startTime, endTime, jian, jianKwh, jianSunKwh, jianAmount, feng, fengKwh, fengSunKwh, fengAmount, ping, pingKwh, pingSunKwh, pingAmount, gu, guKwh, guSunKwh, guAmount, meterStart, meterEnd, totalKwh, totalSunKwh, totalAmount, vin, tradeType, getTradeTypeDesc(tradeType), tradeTime, stopReasonStr, cardNo);
+			versionLabel, String.format("%02X", data.getFrameType()), tradeNo, deviceNo, gunNo, startTime, endTime, jian, jianKwh, jianSunKwh, jianAmount, feng, fengKwh, fengSunKwh, fengAmount, ping, pingKwh, pingSunKwh, pingAmount, gu, guKwh, guSunKwh, guAmount, deepValley, deepValleyKwh, deepValleySunKwh, deepValleyAmount, meterStart, meterEnd, totalKwh, totalSunKwh, totalAmount, vin, tradeType, getTradeTypeDesc(tradeType), tradeTime, stopReasonStr, cardNo);
 
 		// todo upload
 

@@ -180,6 +180,7 @@ Netty 读事件 (ByteBuf，先 retain 再交异步线程)
 - `BillingSection`：有序集合，尖峰平谷模式下顺序为 **尖(0) → 峰(1) → 平(2) → 谷(3)**，含电费率 `ep` / 服务费率 `sp`
 - 计费模型（0x0A/0x58）报文布局：`桩编号(7) + 计费模型编号(2) + [费率数量(1)，仅 V2.1] + 费率段(8×N) + 计损比例(1) + 48时段电价(48)`，编解码统一在 `YkcBillingModelCodec`
   - V1.5 ~ V1.8：N 由消息体长度反推，4 段 = 90 字节；**深谷方案** 5 段（尖/峰/平/谷/**深谷(4)**）= 98 字节，已支持（见 `云快充V1.5-增加深谷（云电）_方案.md`）
+  - 深谷方案（V1.x 全版本）帧类型：计费模型应答 **0x0B**（替代 0x0A）、计费模型设置 **0x85**（替代 0x58，桩应答仍 0x57），由 `YkcVersion#billingModelAckFrame/billingModelSettingFrame` 按段数=5 自动选择；交易记录 **0xB3**（0x3B + 深谷单价/电量/计损电量/金额 16B，共 174B，应答 0x40），见 `YkcV15DeepValleyTradeUpCmd`
   - V2.1：N 取自「费率数量」字段，最多 48 段
   - 默认费率段数由 `vcpp.ykc-billing-section-count`（4 或 5）配置，见 `YkcDefaultBillingModelProvider`
 - `BillingModel`：48 个时段，每段 `start`/`end`（HH:mm）+ `sectionIndex` 指向 `BillingSection`
@@ -270,7 +271,7 @@ public class YkcV15XxxUpCmd extends YkcCmdExecutor {
   （如 `0x4F0B → 0x4F0C → 0x4F0D → 0x4F0E`），证实上行确为小端。
 - **交易记录**：V1.5/V1.6 用 `0x3B`（`YkcV15TradeUpCmd`），V1.7/V1.8 用 `0x3D`（`YkcV17TradeUpCmd`，含电表表号/密文），
   V2.1 用 `0x3D` 但结构不同（`YkcV21TradeUpCmd`，费率时段数量 + 48 时段电量）。深谷（第 5 段）按消息体长度自动识别。
-- **深谷（5 段）计费模型已实现**：见 3.6，`vcpp.ykc-billing-section-count=5` 开启。
+- **深谷（5 段）计费模型已实现**：见 3.6，`vcpp.ykc-billing-section-count=5` 开启后 V1.x 计费模型改走 0x0B / 0x85；0xB3 交易记录 V1.5~V1.8 始终可接收。
 
 ---
 
