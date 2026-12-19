@@ -5,13 +5,21 @@ import com.csf.vcpp.ykc.cmd.v15.down.YkcV15LoginDownCmd;
 import com.csf.vcpp.ykc.cmd.v15.down.YkcV15TimeSyncDownCmd;
 import com.csf.vcpp.ykc.cmd.v15.up.YkcV15LoginUpCmd;
 import com.csf.vcpp.ykc.context.YkcServerContext;
+import com.csf.vcpp.ykc.enums.FrameType;
+import com.csf.vcpp.ykc.enums.YkcVersion;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
 import com.csf.vcpp.ykc.router.YkcUpDataRouter;
+import com.csf.vcpp.ykc.utils.YkcAckUtil;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 
@@ -56,6 +64,8 @@ class YkcUpLinkSmokeTest {
 		try {
 			assertEquals((byte) 0x68, ack.getByte(0));      // 起始符
 			assertEquals(4 + 8, ack.getByte(1));            // 数据长度 = 序列号2+加密1+类型1 + 消息体8（桩号7+登录结果1，0x0C）
+			assertEquals((byte) 0x01, ack.getByte(2));      // 序列号低字节，与上行请求一致（小端回显）
+			assertEquals((byte) 0x00, ack.getByte(3));      // 序列号高字节，与上行请求一致（小端回显）
 			assertEquals((byte) 0x00, ack.getByte(4));      // 加密标志
 			assertEquals((byte) 0x02, ack.getByte(5));      // 帧类型 0x02 登录应答
 			assertEquals(DEVICE_NO_BCD, hex(ack, 6, 7));    // 桩号回显
@@ -74,6 +84,50 @@ class YkcUpLinkSmokeTest {
 		YkcServerContext.unbind(channel);
 		assertNull(YkcServerContext.getDeviceNo(channel));
 		assertNull(YkcServerContext.getChannel(DEVICE_NO_BCD));
+	}
+
+	@Test
+	void uplinkRawHexIsLoggedAtInfoBeforeDecode() {
+		// 桩侧上行原始 hex 必须在 INFO 级别打印完整帧（含起始符 0x68 与 CRC），
+		// 且在 decode 消费 ByteBuf 之前，避免读到被消费/扩容量后的残缺字节。
+		Logger routerLogger = (Logger) LoggerFactory.getLogger(YkcUpDataRouter.class);
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		routerLogger.addAppender(appender);
+		try {
+			YkcCmdExecutor loginUp = new YkcV15LoginUpCmd(new YkcV15LoginDownCmd(), new YkcV15TimeSyncDownCmd());
+			YkcServerContext.EXECUTER_MAP.put("V15_1", loginUp);
+			YkcUpDataRouter router = new YkcUpDataRouter();
+			EmbeddedChannel channel = new EmbeddedChannel();
+
+			ByteBuf frame = buildLoginFrame();
+			String expectedHex = ByteBufUtil.hexDump(frame).toUpperCase();
+			router.route(channel, "V15", frame);
+
+			assertTrue(expectedHex.startsWith("68"), "构造的帧应以起始符 0x68 开头");
+			assertTrue(appender.list.stream()
+							.anyMatch(e -> e.getFormattedMessage().contains("原始Hex") && e.getFormattedMessage().contains(expectedHex)),
+					"INFO 日志应包含完整上行原始 hex: " + expectedHex);
+		} finally {
+			routerLogger.detachAppender(appender);
+			appender.stop();
+		}
+	}
+
+	@Test
+	void ackSequenceBytesEchoRequestBytesInLittleEndian() {
+		// 上行用小端解析序列号；应答必须按相同字节序回写，即与请求 wire 字节完全一致。
+		// 选两字节不同的值，确保能区分大端/小端（0x1234 小端=34 12，大端=12 34）。
+		int sequence = 0x1234;
+		ByteBuf body = Unpooled.buffer(1).writeByte(0x00);
+		ByteBuf ack = YkcAckUtil.createAck(YkcVersion.V15, sequence, (byte) 0x00, FrameType.HEARTBEAT_ACK, body);
+
+		try {
+			assertEquals((byte) 0x34, ack.getByte(2), "应答序列号低字节应等于请求低字节 0x34");
+			assertEquals((byte) 0x12, ack.getByte(3), "应答序列号高字节应等于请求高字节 0x12");
+		} finally {
+			ack.release();
+		}
 	}
 
 	@Test

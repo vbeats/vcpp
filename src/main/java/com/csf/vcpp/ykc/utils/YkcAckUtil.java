@@ -60,10 +60,10 @@ public final class YkcAckUtil {
 				ack.writeByte(dataLength);
 			}
 
-			// 上行按小端解析（readUnsignedShortLE），下行固定按大端回写（writeShort），
-			// 即同一序列号值在上下行的 wire 字节顺序相反。这是真实桩侧行为，
-			// 已用 148 条上行 / 82 条下行真实报文验证（68 组有鉴别力样本 100% 为字节反转），不可更改。
-			ack.writeShort(sequence & 0xFFFF);
+			// 序列号按协议 BIN 码「低位在前高位在后」小端回写：应答字节与桩上行请求字节完全一致。
+			// 上行在 YkcUpDataRouter 用 readUnsignedShortLE 解析，此处必须用 writeShortLE 回写，
+			// 保证桩按原始字节比对序号时一致（协议要求「应答序号与询问序号保持一致」）。
+			ack.writeShortLE(sequence & 0xFFFF);
 
 			if (version.isSendTimeField()) {
 				ack.writeBytes(CP56Time2aUtil.encode(LocalDateTime.now()));

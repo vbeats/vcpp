@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  * 各版本 TCP 服务 Bootstrap 通过 {@code @DependsOn("ykcCodecConfig")} 保证配置先于端口监听生效。
  * </p>
  * <p>
- * 注：帧编解码的字节序（上行小端 / 下行大端）已由真实设备报文验证并固化在 {@code YkcAckUtil}，
+ * 注：帧编解码的字节序（序列号等 BIN 字段上下行统一小端）已固化在 {@code YkcAckUtil}，
  * 不提供配置开关，详见 AGENTS.md。
  * </p>
  */

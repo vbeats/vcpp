@@ -40,6 +40,9 @@ public class YkcUpDataRouter {
 			YkcAckUtil.release(frame);
 			return;
 		}
+		// 桩侧上行原始 hex：在 decode 消费 ByteBuf 之前打印完整帧，便于按字节核对序号/长度/CRC。
+		// 用 hexDump(frame) 只取可读字节（readerIndex..writerIndex），避免 capacity 带入尾部残留字节。
+		log.info("【云快充】{} ⬆️ data 原始Hex: {}", versionLabel, ByteBufUtil.hexDump(frame).toUpperCase());
 		try {
 			YkcMsgData msgData = decode(versionLabel, frame);
 			if (msgData == null) {
@@ -100,10 +103,6 @@ public class YkcUpDataRouter {
 		short frameTypeValue = frame.readUnsignedByte(); // 1字节 帧类型
 		ByteBuf msgBody = frame.readBytes(dataLength - infoLength); // 消息体
 		int crc = frame.readUnsignedShort(); // CRC 低字节在前
-
-		if (log.isDebugEnabled()) {
-			log.debug("【云快充】{} data Hex ⬆️: {} eventTime: {}", versionLabel, ByteBufUtil.hexDump(frame, 0, frame.capacity()), eventTime);
-		}
 
 		if (!CrcUtil.checkCrc(data, crc)) {
 			log.error("【云快充】{} data ⬆️ crc校验未通过, 帧类型: {}", versionLabel, frameTypeValue);

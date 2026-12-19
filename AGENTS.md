@@ -263,12 +263,13 @@ public class YkcV15XxxUpCmd extends YkcCmdExecutor {
 - **内存泄漏防线**：`Application` 启动时把 `io.netty.leakDetection.level` 默认设为 `advanced`；
   所有 ByteBuf 在 `YkcUpDataRouter` / `YkcAckUtil` / `YkcPlatformDownCmd` / `YkcUpAckCmd` 的 `finally` 或所有权转移处释放；
   虚拟线程派发前有信号量（20 万在途上限）做背压，防止设备突发灌包打爆堆内存。
-- **序列号域字节序（已用真实设备日志验证，硬编码，无配置项）**：上行解析用小端（`readUnsignedShortLE`），
-  下行用大端下发（`writeShort`），即 **同一序列号值在上下行的 wire 字节顺序相反**——这是桩侧的真实行为，不是 bug。
-  `YkcAckUtil#createAck` 中已固定，不要再引入开关：改成小端桩会认为序列号不对。
-  验证依据：148 条上行 / 82 条下行真实报文配对，其中 68 组「上行序列号两字节不同」的有鉴别力样本
-  **100% 满足「下行字节 = 上行字节反转」**（0 组同序）；旁证是同一连接的上行序列号按 LE 解析连续 +1
-  （如 `0x4F0B → 0x4F0C → 0x4F0D → 0x4F0E`），证实上行确为小端。
+- **序列号域字节序（上下行统一小端，硬编码，无配置项）**：协议规定 BIN 码「低位在前高位在后」，
+  且「应答序号须与询问序号保持一致」。上行在 `YkcUpDataRouter` 用 `readUnsignedShortLE` 解析（序号域小端），
+  `YkcAckUtil#createAck` 用 `writeShortLE` 回写，即 **应答帧序列号 wire 字节与桩上行请求字节完全一致**。
+  不要再改回大端：大端回写会把 `34 12` 变成 `12 34`，桩按原始字节比对序号时判定不一致。
+  模拟器（`vcpp-emulator/internal/ykc/frame.go`）与解析 CLI（`vcpp-cli/internal/ykc/frame.go`）的下行序列号解析
+  同样按小端，三处必须保持一致。回归断言见 `YkcUpLinkSmokeTest#ackSequenceBytesEchoRequestBytesInLittleEndian`
+  （用 0x1234 这种两字节不同的值，可区分大小端）。
 - **交易记录**：V1.5/V1.6 用 `0x3B`（`YkcV15TradeUpCmd`），V1.7/V1.8 用 `0x3D`（`YkcV17TradeUpCmd`，含电表表号/密文），
   V2.1 用 `0x3D` 但结构不同（`YkcV21TradeUpCmd`，费率时段数量 + 48 时段电量）。深谷（第 5 段）按消息体长度自动识别。
 - **深谷（5 段）计费模型已实现**：见 3.6，`vcpp.ykc-billing-section-count=5` 开启后 V1.x 计费模型改走 0x0B / 0x85；0xB3 交易记录 V1.5~V1.8 始终可接收。
