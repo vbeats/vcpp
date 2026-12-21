@@ -101,7 +101,7 @@ public abstract class AbstractYkcServerBootstrap implements InitializingBean, Di
 					.childOption(ChannelOption.SO_REUSEADDR, true)
 					.childOption(ChannelOption.TCP_NODELAY, true)
 					.childOption(ChannelOption.SO_LINGER, 0)
-					.childHandler(new YkcChannelHandler(ykcUpDataRouter, versionLabel, readerIdleSeconds()));
+					.childHandler(new YkcChannelHandler(ykcUpDataRouter, versionLabel, readerIdleSeconds(), writerIdleSeconds()));
 
 			ChannelFuture future = bootstrap.bind("0.0.0.0", port).sync();
 			serverChannel = future.channel();
@@ -128,6 +128,14 @@ public abstract class AbstractYkcServerBootstrap implements InitializingBean, Di
 	 */
 	protected int readerIdleSeconds() {
 		Integer seconds = appConfig.getYkcReaderIdleSeconds();
+		return seconds == null || seconds <= 0 ? 30 : seconds;
+	}
+
+	/**
+	 * 写空闲判定为离线的秒数；心跳必有应答，正常连接不会触发
+	 */
+	protected int writerIdleSeconds() {
+		Integer seconds = appConfig.getYkcWriterIdleSeconds();
 		return seconds == null || seconds <= 0 ? 30 : seconds;
 	}
 }

@@ -139,7 +139,7 @@ Netty 读事件 (ByteBuf，先 retain 再交异步线程)
 
 - **ByteBuf 生命周期**：拆帧器产出的 ByteBuf 在 `channelRead0` 返回后由 Netty 自动释放；业务在虚拟线程异步执行，
   因此先 `retain()` 再交给 `YkcUpDataRouter`，由其 `finally` 统一释放。所有异常/CRC 失败路径同样释放。
-- 读空闲（默认 30s，`vcpp.ykc-reader-idle-seconds`）判定离线，`YkcServerContext.unbind` 移除映射并关闭连接。
+- 读空闲 / 写空闲（默认均 30s，`vcpp.ykc-reader-idle-seconds` / `vcpp.ykc-writer-idle-seconds`）任一触发即判定离线，`YkcServerContext.unbind` 移除映射并关闭连接。
 - 上行数据经 `upstream/UpstreamPublisher` 上报，当前默认实现只打日志（MQTT 上行能力预留）。
 
 ### 3.4 下行链路（平台 → 桩）

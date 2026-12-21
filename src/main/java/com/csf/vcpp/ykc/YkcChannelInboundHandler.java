@@ -62,10 +62,15 @@ public class YkcChannelInboundHandler extends SimpleChannelInboundHandler<ByteBu
 
 	@Override
 	public void userEventTriggered(ChannelHandlerContext ctx, Object evt) {
-		if (evt instanceof IdleStateEvent event && IdleState.READER_IDLE.equals(event.state())) {
+		// 读空闲（桩无上行）/ 写空闲（平台无下行，即桩未上送心跳等需应答帧）均判定离线并断开
+		if (evt instanceof IdleStateEvent event
+				&& (event.state() == IdleState.READER_IDLE || event.state() == IdleState.WRITER_IDLE)) {
+			String reason = event.state() == IdleState.READER_IDLE ? "读空闲" : "写空闲";
 			String deviceNo = YkcServerContext.unbind(ctx.channel());
 			if (StringUtils.hasText(deviceNo)) {
-				log.warn("【云快充】{} 充电桩离线(读空闲): {} | 在线桩数: {}", versionLabel, deviceNo, YkcServerContext.onlineCount());
+				log.warn("【云快充】{} 充电桩离线({}): {} | 在线桩数: {}", versionLabel, reason, deviceNo, YkcServerContext.onlineCount());
+			} else {
+				log.info("【云快充】{} 未认证连接空闲断开({}): {}", versionLabel, reason, ctx.channel().remoteAddress());
 			}
 			ctx.close();
 			return;

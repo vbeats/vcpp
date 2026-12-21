@@ -30,6 +30,11 @@ public class AppConfig {
 	private Integer ykcReaderIdleSeconds = 30;
 
 	/**
+	 * 写空闲判定离线秒数（平台持续未向桩下发任何数据，说明桩未上送心跳等需应答的帧）
+	 */
+	private Integer ykcWriterIdleSeconds = 30;
+
+	/**
 	 * 预期同时在线的充电桩数量，仅用于设置「桩号 -> Channel」映射的初始容量。
 	 * <p>
 	 * 设置过大不会提升性能，只会白白常驻一张空表（例如 100 万 -> 8 MB 数组）；

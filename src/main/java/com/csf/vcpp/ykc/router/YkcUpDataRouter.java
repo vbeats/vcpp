@@ -122,13 +122,13 @@ public class YkcUpDataRouter {
 	private void routeMsg(Channel channel, String versionLabel, YkcMsgData msgData) {
 		FrameType frameType = FrameType.getByValue(msgData.getFrameType());
 		YkcCmdExecutor cmdExecutor = YkcServerContext.EXECUTER_MAP.get(versionLabel + "_" + msgData.getFrameType());
-		if (cmdExecutor == null) {
-			log.warn("【云快充】{} ⬆️ data 帧类型未实现cmd executor: 0x{}",
-					versionLabel, Integer.toHexString(msgData.getFrameType() & 0xFF).toUpperCase());
-			return;
-		}
-
 		try {
+			// 未实现的帧类型同样要走 finally 释放 msgBody（decode 中 readBytes 新分配的独立缓冲区）
+			if (cmdExecutor == null) {
+				log.warn("【云快充】{} ⬆️ data 帧类型未实现cmd executor: 0x{}",
+						versionLabel, Integer.toHexString(msgData.getFrameType() & 0xFF).toUpperCase());
+				return;
+			}
 			cmdExecutor.execute(channel, versionLabel, msgData);
 		} catch (Exception e) {
 			log.error("【云快充】{} ⬆️ data 解析异常, 帧类型: {}", versionLabel, frameType, e);

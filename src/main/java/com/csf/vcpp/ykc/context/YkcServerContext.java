@@ -153,6 +153,17 @@ public final class YkcServerContext {
 		session.touch();
 
 		Channel previous = DEVICE_CHANNEL_MAP.put(deviceNo, channel);
+		// 登录在虚拟线程异步处理：若连接在 bind 前已断开，channelInactive 的 unbind 拿不到桩号，
+		// 此处 put 进去的就是死连接。put 之后再检查一次，条件移除，避免映射残留。
+		if (!channel.isActive()) {
+			DEVICE_CHANNEL_MAP.remove(deviceNo, channel);
+			// 若顶替掉的旧连接仍存活，恢复其映射（仅在无人抢先写入时）
+			if (previous != null && previous != channel && previous.isActive()) {
+				DEVICE_CHANNEL_MAP.putIfAbsent(deviceNo, previous);
+			}
+			log.warn("【云快充】 桩号: {} 登录处理完成前连接已断开, 不建立映射", deviceNo);
+			return null;
+		}
 		if (previous != null && previous != channel && previous.isActive()) {
 			log.warn("【云快充】 桩号: {} 重复登录, 关闭旧连接: {}", deviceNo, previous.remoteAddress());
 			previous.close();

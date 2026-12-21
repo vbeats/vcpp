@@ -36,14 +36,17 @@ public class YkcChannelHandler extends ChannelInitializer<SocketChannel> {
 
 	private final int readerIdleSeconds;
 
-	public YkcChannelHandler(YkcUpDataRouter ykcUpDataRouter, String versionLabel, int readerIdleSeconds) {
+	private final int writerIdleSeconds;
+
+	public YkcChannelHandler(YkcUpDataRouter ykcUpDataRouter, String versionLabel, int readerIdleSeconds, int writerIdleSeconds) {
 		this.ykcUpDataRouter = ykcUpDataRouter;
 		this.version = YkcVersion.of(versionLabel);
 		this.readerIdleSeconds = readerIdleSeconds;
+		this.writerIdleSeconds = writerIdleSeconds;
 	}
 
 	public YkcChannelHandler(YkcUpDataRouter ykcUpDataRouter, String versionLabel) {
-		this(ykcUpDataRouter, versionLabel, 30);
+		this(ykcUpDataRouter, versionLabel, 30, 30);
 	}
 
 	@Override
@@ -58,7 +61,7 @@ public class YkcChannelHandler extends ChannelInitializer<SocketChannel> {
 				0,
 				true));
 
-		pipeline.addLast(new IdleStateHandler(readerIdleSeconds, 0L, 0L, TimeUnit.SECONDS));
+		pipeline.addLast(new IdleStateHandler(readerIdleSeconds, writerIdleSeconds, 0L, TimeUnit.SECONDS));
 
 		pipeline.addLast(new YkcChannelInboundHandler(ykcUpDataRouter, version.getLabel()));
 	}
