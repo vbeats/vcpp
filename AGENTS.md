@@ -1,6 +1,6 @@
 # vcpp — AI 协作指南
 
-> 充电桩（EVSE）边缘设备接入服务。向下通过 **Netty TCP** 对接充电桩主板，向上通过 **MQTT v5** 与运营平台通信。
+> 充电桩（EVSE）边缘设备接入服务。向下通过 **Netty TCP** 对接充电桩主板，向上通过 **RabbitMQ（Spring AMQP）** 与运营平台通信。
 > 当前已实现 **云快充（ykc）1.5 / 1.6 / 1.7 / 1.8 / 2.1** 多版本协议；OCPP 1.6 ~ 2.x 为规划中（见 `doc/OCPP.md`）。
 
 ---
@@ -13,7 +13,7 @@
 | 框架 | Spring Boot 4.1.2（parent，依赖版本统一在 `pom.xml` 的 `<properties>` 中维护，均为最新正式版） |
 | 构建 | Maven（`pom.xml`，`finalName=vcpp`） |
 | 网络 | Netty 4.2.x（`netty-all`） |
-| MQTT | Eclipse Paho MQTT v5 |
+| 消息队列 | RabbitMQ（`spring-boot-starter-amqp`） |
 | HTTP 客户端 | Forest 声明式客户端 |
 | 工具库 | Hutool、fastjson2、Guava、commons-codec |
 | 其他 | Lombok（`@Slf4j` / `@Getter` / `@RequiredArgsConstructor`） |
@@ -54,13 +54,13 @@ src/main/java/com/csf/vcpp/
 ├── Application.java              启动类
 ├── annotation/ProtocolCmd.java   协议指令注册注解（帧类型 + 支持版本）
 ├── cmd/
-│   ├── CmdMsg.java               平台下行指令消息体（MQTT JSON）
+│   ├── CmdMsg.java               平台下行指令消息体（RabbitMQ JSON）
 │   └── CmdType.java              平台指令枚举（LOGIN/BILLING_MODEL/...）
 ├── config/AppConfig.java         vcpp.* 配置绑定
-├── mqtt/
-│   ├── VcppMqttConfig.java       MQTT 客户端 & 订阅 vcpp/cmd
-│   ├── MqttCmdListener.java      MQTT 回调入口
-│   └── MqttMsgService.java       下行指令分发（CmdType -> FrameType -> Executor）
+├── rabbitmq/
+│   ├── RabbitConfig.java         Exchange / Queue / Binding 拓扑声明
+│   ├── PlatformCmdListener.java  平台下行指令消费（@RabbitListener vcpp.cmd）
+│   └── RabbitUpstreamPublisher.java 上行数据上报（RabbitTemplate）
 ├── http/ApiClient.java           Forest 声明式 HTTP（设备登录校验等）
 ├── model/                        BillingModel / BillingSection / R
 ├── utils/                        BcdUtil / BinUtil / CP56Time2aUtil / CrcUtil
@@ -87,7 +87,7 @@ src/main/java/com/csf/vcpp/
         ├── AbstractYkcServerBootstrap.java  TCP 服务生命周期（不再做包扫描）
         ├── v15/ v16/ v17/ v18/ v21/        各版本 Bootstrap（每版本一个端口）
         └── v15/up/ v15/down/ v17/up/ v18/up/ v18/down/ v21/up/ v21/down/  上行/下行指令实现
-upstream/UpstreamPublisher.java         上行数据上报抽象（MQTT 上行能力预留）
+upstream/UpstreamPublisher.java         上行数据上报抽象（RabbitMQ 上行投递）
 doc/云快充/*.md   各版本协议原文（改动协议实现前必读）
 ```
 
@@ -140,14 +140,14 @@ Netty 读事件 (ByteBuf，先 retain 再交异步线程)
 - **ByteBuf 生命周期**：拆帧器产出的 ByteBuf 在 `channelRead0` 返回后由 Netty 自动释放；业务在虚拟线程异步执行，
   因此先 `retain()` 再交给 `YkcUpDataRouter`，由其 `finally` 统一释放。所有异常/CRC 失败路径同样释放。
 - 读空闲 / 写空闲（默认均 30s，`vcpp.ykc-reader-idle-seconds` / `vcpp.ykc-writer-idle-seconds`）任一触发即判定离线，`YkcServerContext.unbind` 移除映射并关闭连接。
-- 上行数据经 `upstream/UpstreamPublisher` 上报，当前默认实现只打日志（MQTT 上行能力预留）。
+- 上行数据经 `upstream/UpstreamPublisher`（门面 `UpstreamPublisherGateway`）上报，当前实现 `RabbitUpstreamPublisher` 经 RabbitMQ 投递。
 
 ### 3.4 下行链路（平台 → 桩）
 
 ```
-平台发布 JSON 到 topic: vcpp/cmd
-  -> MqttCmdListener#messageArrived
-  -> MqttMsgService#handleMsg            （JSON -> CmdMsg）
+平台发布 JSON 到队列: vcpp.cmd
+  -> PlatformCmdListener#onMessage（@RabbitListener）
+  -> JSON -> CmdMsg
   -> 按 protocol 分派（目前仅 "ykc"）
   -> 桩号查 YkcServerContext#getChannel 拿 Channel（设备离线则直接丢弃）
   -> CmdType -> FrameType 映射
@@ -166,14 +166,16 @@ Netty 读事件 (ByteBuf，先 retain 再交异步线程)
 
 已实现的平台指令：`LOGIN`、`BILLING_MODEL`、`RESTART`、`TIME_SYNC`、`START_CHARGE`、`PARALLEL_CHARGE`、`STOP_CHARGE`。
 
-### 3.5 平台 MQTT Topic 约定
+### 3.5 平台 RabbitMQ 约定
 
-| 方向 | Topic |
+主题交换机 `vcpp.exchange`，下行队列 `vcpp.cmd`，路由键约定：
+
+| 方向 | 队列 / 路由键 |
 | --- | --- |
-| 平台 ⬇️ 指令 | `vcpp/cmd` |
-| 设备 ⬆️ 状态 / 一般数据 | `vcpp/data/{桩号}` |
-| 设备 ⬆️ 登录 / 电价等运营信息 | `vcpp/ops/{桩号}` |
-| 设备 ⬆️ 订单 | `vcpp/trade/{桩号}` |
+| 平台 ⬇️ 指令 | 队列 `vcpp.cmd`（路由键 `vcpp.cmd`） |
+| 设备 ⬆️ 状态 / 一般数据 | `vcpp.data/{桩号}` |
+| 设备 ⬆️ 登录 / 电价等运营信息 | `vcpp.ops/{桩号}` |
+| 设备 ⬆️ 订单 | `vcpp.trade/{桩号}` |
 
 ### 3.6 计费模型（价格模型）
 
@@ -244,9 +246,9 @@ public class YkcV15XxxUpCmd extends YkcCmdExecutor {
 ## 6. 关键扩展点 / 现状说明
 
 - **登录校验**：`YkcV15LoginUpCmd` 中 `boolean loginValid = true;` 为硬编码占位，真实校验应走 `http/ApiClient#login`。
-- **上行数据上报（能力预留）**：指令执行器统一通过 `upstream/UpstreamPublisher`（门面 `UpstreamPublisherGateway`）上报，
-  默认实现 `NoopUpstreamPublisher` 只打调试日志；接入 MQTT（`vcpp/data|ops|trade/{桩号}`）时新增一个实现 Bean 即可，协议解析代码无需改动。
-  平台下行 MQTT 同理暂不实现：`VcppMqttConfig` 连接失败不再 `System.exit(-1)`，只打印错误，保证 broker 不可用时设备接入仍可用。
+- **上行数据上报**：指令执行器统一通过 `upstream/UpstreamPublisher`（门面 `UpstreamPublisherGateway`）上报，
+  当前实现 `RabbitUpstreamPublisher` 经 RabbitMQ 投递（路由键 `vcpp/data|ops|trade/{桩号}`）；更换传输介质只需替换该 Bean。
+  平台下行经 `PlatformCmdListener`（`@RabbitListener` 消费 `vcpp.cmd`）。RabbitMQ 不可用时仅打印错误，保证设备 TCP 接入仍可用。
 - **OCPP**：目录与文档已备（`doc/OCPP.md`、`doc/T／CEC 102.x`），代码尚未开始；实现时应参照 `ykc/` 的分层（Bootstrap / Router / Executor / FrameType）在 `ocpp/` 下平行扩展，不要混入 `ykc` 包。
 - **连接上下文**（`YkcServerContext`，面向几十万连接）：单索引 `桩号 -> Channel` + `ChannelGroup`（含未登录连接，关闭时自动移除）
   + Channel 上的 `YkcSession` attr。解绑用 `remove(deviceNo, channel)` 条件移除；同一桩号重连会主动关闭旧连接；

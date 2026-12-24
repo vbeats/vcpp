@@ -9,7 +9,7 @@ import java.util.List;
  * 上行数据上报门面。
  * <p>
  * 容器中存在多个 {@link UpstreamPublisher} 实现时依次调用；
- * 当前仅有只打日志的默认实现（MQTT 上行能力预留）。
+ * 当前为 RabbitMQ 实现（{@code RabbitUpstreamPublisher}）。
  * </p>
  */
 @Component

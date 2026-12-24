@@ -5,11 +5,12 @@
     "title": "vcpp 云快充接入架构",
     "locale": "zh-CN",
     "quality_profile": "showcase",
+    "output": "doc/vcpp-architecture.html",
     "repository": {
       "url": "https://github.com/vbeats/vcpp",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "bb39bd88022d11402498d2a565ca68ae705f870f"
+      "revision": "28133f9054251d7354bef95b644bfefebba70aa2"
     },
     "views": [
       {
@@ -27,8 +28,8 @@
       {
         "id": "downstream-path",
         "label": "下行链路",
-        "focus": ["platform", "mqtt", "ctx", "executors", "pile"],
-        "note": "平台指令经 MQTT 下发，按桩号取连接后组帧回写。"
+        "focus": ["platform", "rabbitmq", "ctx", "executors", "pile"],
+        "note": "平台指令经 RabbitMQ 下发，按桩号取连接后组帧回写。"
       }
     ]
   },
@@ -113,21 +114,17 @@
       "id": "upstream",
       "type": "cloud",
       "label": "上行上报",
-      "sublabel": "UpstreamPublisher",
+      "sublabel": "RabbitUpstreamPublisher",
       "pos": [990, 170],
       "size": [120, 56]
     },
     {
-      "id": "mqtt",
+      "id": "rabbitmq",
       "type": "messagebus",
-      "label": "平台 MQTT",
-      "sublabel": "vcpp/cmd",
+      "label": "平台 RabbitMQ",
+      "sublabel": "vcpp.exchange",
       "pos": [990, 410],
-      "size": [120, 56],
-      "sources": [
-        { "path": "src/main/java/com/csf/vcpp/mqtt/VcppMqttConfig.java", "label": "客户端与订阅" },
-        { "path": "src/main/java/com/csf/vcpp/mqtt/MqttMsgService.java", "label": "下行指令分发" }
-      ]
+      "size": [120, 56]
     },
     {
       "id": "platform",
@@ -153,7 +150,7 @@
     {
       "kind": "region",
       "label": "vcpp 进程",
-      "wraps": ["tcp", "pipeline", "router", "executors", "upstream", "mqtt", "version", "registry", "schema", "ctx"],
+      "wraps": ["tcp", "pipeline", "router", "executors", "upstream", "rabbitmq", "version", "registry", "schema", "ctx"],
       "pad": 20
     }
   ],
@@ -162,12 +159,12 @@
     { "from": "tcp", "to": "pipeline", "label": "连接接入" },
     { "from": "pipeline", "to": "router", "label": "整帧 ByteBuf" },
     { "from": "router", "to": "executors", "label": "版本_帧类型" },
-    { "from": "executors", "to": "pile", "label": "应答帧 / 下发帧", "variant": "dashed", "fromSide": "top", "toSide": "top", "via": [[840, 80], [96, 80]] },
+    { "from": "executors", "to": "pile", "label": "应答帧 / 下发帧", "variant": "dashed" },
     { "from": "executors", "to": "upstream", "label": "业务数据上报" },
     { "from": "upstream", "to": "platform", "label": "vcpp/data|ops|trade", "variant": "dashed" },
-    { "from": "platform", "to": "mqtt", "label": "指令 JSON", "variant": "dashed" },
-    { "from": "mqtt", "to": "executors", "label": "下行指令分发", "variant": "dashed" },
-    { "from": "mqtt", "to": "ctx", "label": "按桩号取 Channel", "variant": "dashed", "fromSide": "bottom", "toSide": "right" },
+    { "from": "platform", "to": "rabbitmq", "label": "指令 JSON", "variant": "dashed" },
+    { "from": "rabbitmq", "to": "executors", "label": "下行指令分发", "variant": "dashed" },
+    { "from": "rabbitmq", "to": "ctx", "label": "按桩号取 Channel", "variant": "dashed", "fromSide": "bottom", "toSide": "right" },
     { "from": "executors", "to": "ctx", "label": "登录绑定 · 解绑", "fromSide": "bottom", "toSide": "top" },
     { "from": "registry", "to": "executors", "label": "注册执行器表", "variant": "dashed", "fromSide": "bottom", "toSide": "top", "labelDx": -60 },
     { "from": "version", "to": "tcp", "label": "帧结构参数", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
@@ -194,10 +191,10 @@
     },
     {
       "dot": "rose",
-      "title": "能力预留与占位",
+      "title": "平台通道与占位",
       "items": [
-        "上行上报走 UpstreamPublisher，当前默认实现只打日志，接 MQTT 只需新增一个 Bean",
-        "平台下行 MQTT 仅保留订阅骨架，连接失败不再 System.exit，设备接入保持可用",
+        "上行上报经 RabbitUpstreamPublisher 投递 RabbitMQ，路由键 vcpp/data|ops|trade/{桩号}",
+        "平台下行经 PlatformCmdListener 消费 vcpp.cmd，broker 不可用时设备接入仍可用",
         "登录校验与计费模型拉取仍为占位，待接 http/ApiClient"
       ]
     }

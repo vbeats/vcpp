@@ -2,6 +2,7 @@ package com.csf.vcpp.ykc.cmd.v15.down;
 
 import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.cmd.CmdMsg;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.utils.CP56Time2aUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
@@ -41,5 +42,15 @@ public class YkcV15TimeSyncDownCmd extends YkcCmdExecutor {  // 对时设置
 		log.info("【云快充】{} ⬇️ 对时设置Hex: {}", versionLabel, new String(HexUtil.encodeHex(res.array())).toUpperCase());
 
 		channel.writeAndFlush(res);
+	}
+
+	@Override
+	public YkcMsgData covertCmdData2YkcMsgData(CmdMsg cmdMsg) {
+		return platformMsgData(cmdMsg);
+	}
+
+	@Override
+	public boolean supportPlatformCmd() {
+		return true;
 	}
 }

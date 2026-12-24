@@ -64,13 +64,19 @@ public class YkcV15ParallelChargeUpCmd extends YkcUpAckCmd {
 	protected byte[] resultBytes(String versionLabel, YkcMsgData data) {
 		// 逻辑卡号(8B) + 账户余额(4B LE) + 鉴权成功标志(1B) + 失败原因(1B) + 并充序号(6B)
 		ByteBuf buf = Unpooled.buffer(20);
-		buf.writeBytes(accountBytes(data));
-		buf.writeIntLE(0);   // 账户余额：由平台鉴权结果覆盖，默认 0
-		buf.writeByte(0x01); // 鉴权成功标志：0x01 成功
-		buf.writeByte(0x00); // 失败原因：无
-		buf.writeBytes(data.getParallelSeqBytes() != null
-				&& data.getParallelSeqBytes().length == 6 ? data.getParallelSeqBytes() : new byte[6]);
-		return buf.array();
+		try {
+			buf.writeBytes(accountBytes(data));
+			buf.writeIntLE(0);   // 账户余额：由平台鉴权结果覆盖，默认 0
+			buf.writeByte(0x01); // 鉴权成功标志：0x01 成功
+			buf.writeByte(0x00); // 失败原因：无
+			buf.writeBytes(data.getParallelSeqBytes() != null
+					&& data.getParallelSeqBytes().length == 6 ? data.getParallelSeqBytes() : new byte[6]);
+			byte[] out = new byte[buf.readableBytes()];
+			buf.readBytes(out);
+			return out;
+		} finally {
+			buf.release();
+		}
 	}
 
 	private byte[] accountBytes(YkcMsgData data) {

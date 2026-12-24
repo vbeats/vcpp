@@ -26,7 +26,7 @@ public abstract class YkcCmdExecutor {
 	public abstract void execute(Channel channel, String versionLabel, YkcMsgData data);
 
 	/**
-	 * 平台下行指令（MQTT）转协议帧数据；默认不支持平台主动下发
+	 * 平台下行指令（RabbitMQ）转协议帧数据；默认不支持平台主动下发
 	 */
 	public YkcMsgData covertCmdData2YkcMsgData(CmdMsg cmdMsg) {
 		return null;

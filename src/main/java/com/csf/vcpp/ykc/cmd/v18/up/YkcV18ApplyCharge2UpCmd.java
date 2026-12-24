@@ -61,18 +61,24 @@ public class YkcV18ApplyCharge2UpCmd extends YkcUpAckCmd {
 	protected byte[] resultBytes(String versionLabel, YkcMsgData data) {
 		// 逻辑卡号(8B) + 账户余额(4B LE) + 本次允许最大功率(2B LE) + 鉴权成功标志(1B) + 失败原因(1B)
 		ByteBuf buf = Unpooled.buffer(21);
-		buf.writeBytes(accountBytes(data));
-		buf.writeIntLE(0);   // 账户余额：由平台鉴权结果覆盖，默认 0
-		buf.writeShortLE(0); // 本次允许最大功率：由平台指令覆盖，默认 0
-		buf.writeByte(0x01); // 鉴权成功标志：0x01 成功
-		buf.writeByte(0x00); // 失败原因：无
+		try {
+			buf.writeBytes(accountBytes(data));
+			buf.writeIntLE(0);   // 账户余额：由平台鉴权结果覆盖，默认 0
+			buf.writeShortLE(0); // 本次允许最大功率：由平台指令覆盖，默认 0
+			buf.writeByte(0x01); // 鉴权成功标志：0x01 成功
+			buf.writeByte(0x00); // 失败原因：无
 
-		if (YkcVersion.V21 == YkcVersion.of(versionLabel)) {
-			// V2.1 追加：SOC 限制(1B) + 电量限制(4B LE)，由平台指令覆盖，默认 0
-			buf.writeByte(0);
-			buf.writeIntLE(0);
+			if (YkcVersion.V21 == YkcVersion.of(versionLabel)) {
+				// V2.1 追加：SOC 限制(1B) + 电量限制(4B LE)，由平台指令覆盖，默认 0
+				buf.writeByte(0);
+				buf.writeIntLE(0);
+			}
+			byte[] out = new byte[buf.readableBytes()];
+			buf.readBytes(out);
+			return out;
+		} finally {
+			buf.release();
 		}
-		return buf.array();
 	}
 
 	private byte[] accountBytes(YkcMsgData data) {

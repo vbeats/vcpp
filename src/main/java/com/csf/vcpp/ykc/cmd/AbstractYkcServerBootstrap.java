@@ -15,7 +15,8 @@ import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.InitializingBean;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 
 import java.util.concurrent.TimeUnit;
 
@@ -27,7 +28,7 @@ import java.util.concurrent.TimeUnit;
  * </p>
  */
 @Slf4j
-public abstract class AbstractYkcServerBootstrap implements InitializingBean, DisposableBean {
+public abstract class AbstractYkcServerBootstrap implements DisposableBean {
 
 	protected final AppConfig appConfig;
 
@@ -44,8 +45,15 @@ public abstract class AbstractYkcServerBootstrap implements InitializingBean, Di
 		this.ykcUpDataRouter = ykcUpDataRouter;
 	}
 
-	@Override
-	public void afterPropertiesSet() {
+	/**
+	 * 应用就绪后再启动 TCP 监听。
+	 * <p>
+	 * 此时 Spring 容器已完成 refresh，RabbitMQ 连接工厂已初始化、监听容器已启动（连接已建立），
+	 * 避免设备先接入并上行推送消息时 RabbitMQ 尚未就绪导致消息丢失。
+	 * </p>
+	 */
+	@EventListener(ApplicationReadyEvent.class)
+	public void onApplicationReady() {
 		ThreadUtil.execAsync(this::startServer);
 	}
 

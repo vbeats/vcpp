@@ -7,7 +7,7 @@
 
 ## 架构
 
-![alt](./doc/vcpp-architecture.visual-check.1440x900.light.png)
+![vcpp 云快充接入架构](./doc/vcpp-architecture.svg)
 
 ## 端口
 
@@ -36,15 +36,17 @@ BillingSection : 有序集合 (尖峰平谷 或 自由定价 顺序)
 BillingModel: 48时段对应电价, 起止时间 + BillingSection集合对应索引
 ```
 
-## 平台端消息通信 MQTT
+## 平台端消息通信 RabbitMQ
 
-- 平台⬇️指令 topic: vcpp/cmd
+主题交换机 `vcpp.exchange`：
+
+- 平台⬇️指令：队列 `vcpp.cmd`
 
   > 下行指令: {protocol:ykc, versionLabel:V18, cmdType: CmdType, deviceNo:桩号, data: 业务数据}
 
-- 设备⬆️状态 / 一般数据 topic: vcpp/data/{充电桩号}
-- 设备⬆️登录 / 电价 ... ack等信息: vcpp/ops/{充电桩号}
-- 设备⬆️订单 topic: vcpp/trade/{充电桩号}
+- 设备⬆️状态 / 一般数据：路由键 `vcpp.data/{充电桩号}`
+- 设备⬆️登录 / 电价 ... ack等信息：路由键 `vcpp.ops/{充电桩号}`
+- 设备⬆️订单：路由键 `vcpp.trade/{充电桩号}`
 
 ## 兼容性处理
 

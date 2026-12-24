@@ -10,6 +10,14 @@ spring:
     active: dev
   application:
     name: vcpp
+  rabbitmq:
+    listener:
+      simple:
+        # 平台下行指令量不大，单消费线程 + 适度 prefetch 足够
+        acknowledge-mode: manual
+        concurrency: 1
+        max-concurrency: 4
+        prefetch: 250
 
 logging:
   config: classpath:logback-spring.xml

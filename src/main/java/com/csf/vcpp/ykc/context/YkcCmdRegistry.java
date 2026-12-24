@@ -40,7 +40,7 @@ public class YkcCmdRegistry implements InitializingBean {
 
 	/**
 	 * 注册时机：本 Bean 初始化时（各 TCP 服务 Bootstrap 通过 @DependsOn 保证在其之后启动），
-	 * 而不是容器全部单例就绪后——避免某个 Bean（如 MQTT 客户端）初始化阻塞/失败导致执行器表为空。
+	 * 而不是容器全部单例就绪后——避免某个 Bean（如 RabbitMQ 消费者）初始化阻塞/失败导致执行器表为空。
 	 */
 	@Override
 	public void afterPropertiesSet() {

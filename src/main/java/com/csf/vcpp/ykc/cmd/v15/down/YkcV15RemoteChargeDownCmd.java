@@ -2,6 +2,7 @@ package com.csf.vcpp.ykc.cmd.v15.down;
 
 import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.cmd.CmdMsg;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.enums.YkcVersion;
@@ -50,6 +51,32 @@ public class YkcV15RemoteChargeDownCmd extends YkcCmdExecutor { // 运营平台�
 		log.info("【云快充】{} ⬇️ 运营平台远程控制启机Hex: {}", versionLabel, new String(HexUtil.encodeHex(res.array())).toUpperCase());
 
 		channel.writeAndFlush(res);
+	}
+
+	@Override
+	public YkcMsgData covertCmdData2YkcMsgData(CmdMsg cmdMsg) {
+		YkcMsgData data = platformMsgData(cmdMsg);
+		Object payload = cmdMsg.getData();
+		if (payload instanceof java.util.Map<?, ?> map) {
+			Object tradeNo = map.get("tradeNo");
+			if (tradeNo instanceof String text && !text.isBlank()) {
+				data.setTradeNo(text);
+			}
+			Object gunNo = map.get("gunNo");
+			if (gunNo instanceof Number number) {
+				data.setGunNo(number.byteValue());
+			}
+		}
+		// 远程启机必须携带交易流水号，否则无法组 0x34 报文，交由上层丢弃
+		if (data.getTradeNo() == null || data.getTradeNo().isBlank()) {
+			return null;
+		}
+		return data;
+	}
+
+	@Override
+	public boolean supportPlatformCmd() {
+		return true;
 	}
 
 }

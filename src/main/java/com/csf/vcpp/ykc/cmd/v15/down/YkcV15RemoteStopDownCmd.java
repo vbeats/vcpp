@@ -2,6 +2,7 @@ package com.csf.vcpp.ykc.cmd.v15.down;
 
 import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.cmd.CmdMsg;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.enums.YkcVersion;
@@ -37,6 +38,24 @@ public class YkcV15RemoteStopDownCmd extends YkcCmdExecutor { // 运营平台远
 		log.info("【云快充】{} ⬇️ 运营平台远程停机Hex: {}", versionLabel, new String(HexUtil.encodeHex(res.array())).toUpperCase());
 
 		channel.writeAndFlush(res);
+	}
+
+	@Override
+	public YkcMsgData covertCmdData2YkcMsgData(CmdMsg cmdMsg) {
+		YkcMsgData data = platformMsgData(cmdMsg);
+		Object payload = cmdMsg.getData();
+		if (payload instanceof java.util.Map<?, ?> map) {
+			Object gunNo = map.get("gunNo");
+			if (gunNo instanceof Number number) {
+				data.setGunNo(number.byteValue());
+			}
+		}
+		return data;
+	}
+
+	@Override
+	public boolean supportPlatformCmd() {
+		return true;
 	}
 
 }
