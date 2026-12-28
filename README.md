@@ -28,6 +28,20 @@ tcp 服务端口:
 
 云快充: 14位长整数
 
+## 登录接口
+
+桩上送 `0x01` 登录帧后，vcpp 调用平台 HTTP 接口校验（地址由 `vcpp.api` 配置）：
+
+```
+POST {vcpp.api}/vcpp/device/login
+请求体: {deviceNo, pileType, gunCount, protocolVersion, mcuVersion, netType, sim, supplier}
+响应:   {code: 200, success: true, data: {baseApi: "https://vcpp.qfton.com"}}
+```
+
+- 平台按 `deviceNo` 查桩并校验 `status=1`（禁用桩拒绝登录），通过后回写桩上报信息，并返回电站配置的 `baseApi`（二维码 base uri）。
+- 登录成功：绑定 `桩号 -> Channel`，下发对时与二维码前缀 `baseApi?No=<14位桩号>`，桩侧再拼 2 位枪号。
+- 登录失败：先回 `0x01` 登录失败应答，再断开 TCP 连接。
+
 ## 价格模型
 
 ```
@@ -51,11 +65,3 @@ BillingModel: 48时段对应电价, 起止时间 + BillingSection集合对应索
 ## 兼容性处理
 
 > 不同厂商主板不一定严格按照标准协议实现 不兼容的地方额外定义 ProtocolCmd.protocols 单独处理
-
-## issue
-
-> 云快充文档中多处样例报文数据长度与实际不符 , 按实际情况矫正
-
-## 报文demo
-
-[云快充](doc/云快充.md)

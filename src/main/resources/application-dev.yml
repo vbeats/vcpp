@@ -7,4 +7,4 @@ spring:
     virtual-host: /
 
 vcpp:
-  api: http://localhost
+  api: http://10.88.0.81:8080
