@@ -20,6 +20,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V17;
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V18;
@@ -167,7 +168,7 @@ public class YkcV17TradeUpCmd extends YkcCmdExecutor {
 			versionLabel, tradeNo, deviceNo, gunNo, startTime, endTime, meterNo, meterCipher, meterProtocolVersion, encryptType,
 			jian, jianKwh, jianSunKwh, jianAmount, feng, fengKwh, fengSunKwh, fengAmount,
 			ping, pingKwh, pingSunKwh, pingAmount, gu, guKwh, guSunKwh, guAmount,
-			deepValley, deepValleyKwh, deepValleySunKwh, deepValleyAmount,
+			Objects.toString(deepValley, "-"), Objects.toString(deepValleyKwh, "-"), Objects.toString(deepValleySunKwh, "-"), Objects.toString(deepValleyAmount, "-"),
 			meterStart, meterEnd, totalKwh, totalSunKwh, totalAmount, vin, tradeType, tradeTime,
 			Integer.toHexString(stopReason & 0xFF).toUpperCase(), cardNo);
 

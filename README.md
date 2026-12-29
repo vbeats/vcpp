@@ -2,7 +2,7 @@
 
 充电桩 边缘设备服务
 
-- [ ] 云快充 1.5 ~ 2.x
+- [x] 云快充 1.5 ~ 2.x
 - [ ] OCPP 1.6 ~ 2.x
 
 ## 架构
@@ -35,7 +35,7 @@ tcp 服务端口:
 ```
 POST {vcpp.api}/vcpp/device/login
 请求体: {deviceNo, pileType, gunCount, protocolVersion, mcuVersion, netType, sim, supplier}
-响应:   {code: 200, success: true, data: {baseApi: "https://vcpp.qfton.com"}}
+响应:   {code: 200, success: true, data: {baseApi: "<二维码 base uri>"}}
 ```
 
 - 平台按 `deviceNo` 查桩并校验 `status=1`（禁用桩拒绝登录），通过后回写桩上报信息，并返回电站配置的 `baseApi`（二维码 base uri）。
@@ -50,17 +50,17 @@ BillingSection : 有序集合 (尖峰平谷 或 自由定价 顺序)
 BillingModel: 48时段对应电价, 起止时间 + BillingSection集合对应索引
 ```
 
-## 平台端消息通信 RabbitMQ
+## RabbitMQ 消息通信
 
-主题交换机 `vcpp.exchange`：
+vcpp 自身声明三个 fanout 交换机与实例消费队列（无路由键），消息体统一为 JSON 字符串，`eventTime` 为消息事件时间：
 
-- 平台⬇️指令：队列 `vcpp.cmd`
+| 交换机 | 方向 | vcpp 声明的队列 | 说明 |
+| --- | --- | --- | --- |
+| `vcpp.cmd` | ⬇️ 消费 | `vcpp.queue.{id}` | 接收下发指令；每个实例各自绑定一个队列，同一条消息每个实例消费一遍 |
+| `vcpp.data` | ⬆️ 发布 | — | 充电实时数据 / 运营信息，由接入方自行声明队列绑定消费 |
+| `vcpp.order` | ⬆️ 发布 | — | 交易记录，由接入方自行声明队列绑定消费 |
 
-  > 下行指令: {protocol:ykc, versionLabel:V18, cmdType: CmdType, deviceNo:桩号, data: 业务数据}
-
-- 设备⬆️状态 / 一般数据：路由键 `vcpp.data/{充电桩号}`
-- 设备⬆️登录 / 电价 ... ack等信息：路由键 `vcpp.ops/{充电桩号}`
-- 设备⬆️订单：路由键 `vcpp.trade/{充电桩号}`
+> 下行指令 `CmdMsg` 格式：`{protocol: ykc, versionLabel: V18, cmdType: CmdType, deviceNo: 桩号, data: 业务数据, eventTime: 事件时间}`；`id` 为实例唯一标识，K8s StatefulSet 下取 Pod 序号，非 K8s 下取 `vcpp.id`（默认 `VCPP_ID` 或 0）。
 
 ## 兼容性处理
 

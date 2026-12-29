@@ -1,13 +1,13 @@
 package com.csf.vcpp.cmd;
 
-import lombok.Getter;
-import lombok.Setter;
+import com.alibaba.fastjson2.annotation.JSONField;
+import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.time.LocalDateTime;
 
-@Getter
-@Setter
+@Data
 public class CmdMsg<T> implements Serializable {
 
 	@Serial
@@ -26,4 +26,7 @@ public class CmdMsg<T> implements Serializable {
 	private String deviceNo; // 桩号
 
 	private T data;
+
+	@JSONField(format = "yyyy-MM-dd HH:mm:ss.SSS")
+	private LocalDateTime eventTime = LocalDateTime.now(); // 消息事件时间
 }

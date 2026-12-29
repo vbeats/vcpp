@@ -12,30 +12,50 @@ import io.netty.channel.Channel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.support.AmqpHeaders;
+import org.springframework.context.annotation.DependsOn;
+import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 
 import java.nio.charset.StandardCharsets;
 
 /**
- * 平台下行指令消费者：消费 {@value RabbitConfig#CMD_QUEUE} 队列，解析 JSON 后按协议分发到对应执行器。
+ * 平台下行指令消费者：消费当前实例的 {@code vcpp.queue.{id}} 队列，解析 JSON 字符串后按协议分发到对应执行器。
+ * <p>
+ * 依赖 {@code appConfig} 与 {@code rabbitConfig} 初始化完成（AppConfig.id 就绪）后再启动监听。
+ * </p>
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@DependsOn({"appConfig", "rabbitConfig"})
 public class PlatformCmdListener {
 
-	@RabbitListener(queues = RabbitConfig.CMD_QUEUE)
-	public void onMessage(byte[] body) {
+	@RabbitListener(queues = "#{@cmdQueue.name}")
+	public void onMessage(byte[] body, com.rabbitmq.client.Channel channel, @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag) {
 		String message = new String(body, StandardCharsets.UTF_8);
 		log.info("vcpp rec 平台消息⬇️: {}", message);
-
-		CmdMsg cmdMsg = JSON.parseObject(message, CmdMsg.class);
-		if (cmdMsg == null || !"ykc".equals(cmdMsg.getProtocol())) {
-			log.warn("【云快充】⬇️ 平台消息解析失败或协议不支持: {}", message);
-			return;
+		try {
+			CmdMsg cmdMsg = JSON.parseObject(message, CmdMsg.class);
+			if (cmdMsg == null || !"ykc".equals(cmdMsg.getProtocol())) {
+				log.warn("【云快充】⬇️ 平台消息解析失败或协议不支持: {}", message);
+			} else {
+				handleYkcCmd(cmdMsg);
+			}
+		} catch (Exception e) {
+			log.error("【云快充】⬇️ 平台消息处理失败, 丢弃: {}", message, e);
+		} finally {
+			ack(channel, deliveryTag);
 		}
-		handleYkcCmd(cmdMsg);
+	}
+
+	private void ack(com.rabbitmq.client.Channel channel, long deliveryTag) {
+		try {
+			channel.basicAck(deliveryTag, false);
+		} catch (Exception e) {
+			log.warn("【云快充】⬇️ 平台消息 ack 失败, deliveryTag: {}", deliveryTag, e);
+		}
 	}
 
 	private void handleYkcCmd(CmdMsg cmdMsg) {
@@ -88,6 +108,6 @@ public class PlatformCmdListener {
 
 	private boolean isV18Plus(String versionLabel) {
 		return YkcVersion.isSupported(versionLabel)
-				&& (YkcVersion.V18 == YkcVersion.of(versionLabel) || YkcVersion.V21 == YkcVersion.of(versionLabel));
+			&& (YkcVersion.V18 == YkcVersion.of(versionLabel) || YkcVersion.V21 == YkcVersion.of(versionLabel));
 	}
 }

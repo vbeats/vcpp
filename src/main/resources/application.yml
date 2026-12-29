@@ -43,6 +43,8 @@ forest:
   backend: okhttp3
 
 vcpp:
+  # 实例唯一 ID：K8s StatefulSet 下自动取 Pod 序号；非 K8s 下取环境变量 VCPP_ID，默认 0
+  id: ${VCPP_ID:0}
   ykc15-port: 9847
   ykc16-port: 9848
   ykc17-port: 9849

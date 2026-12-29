@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V15;
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V16;
@@ -189,7 +190,9 @@ public class YkcV15TradeUpCmd extends YkcCmdExecutor { // 交易记录
 				物理卡号: {}
 				---------------------------------
 				""",
-			versionLabel, String.format("%02X", data.getFrameType()), tradeNo, deviceNo, gunNo, startTime, endTime, jian, jianKwh, jianSunKwh, jianAmount, feng, fengKwh, fengSunKwh, fengAmount, ping, pingKwh, pingSunKwh, pingAmount, gu, guKwh, guSunKwh, guAmount, deepValley, deepValleyKwh, deepValleySunKwh, deepValleyAmount, meterStart, meterEnd, totalKwh, totalSunKwh, totalAmount, vin, tradeType, getTradeTypeDesc(tradeType), tradeTime, stopReasonStr, cardNo);
+			versionLabel, String.format("%02X", data.getFrameType()), tradeNo, deviceNo, gunNo, startTime, endTime, jian, jianKwh, jianSunKwh, jianAmount, feng, fengKwh, fengSunKwh, fengAmount, ping, pingKwh, pingSunKwh, pingAmount, gu, guKwh, guSunKwh, guAmount,
+			Objects.toString(deepValley, "-"), Objects.toString(deepValleyKwh, "-"), Objects.toString(deepValleySunKwh, "-"), Objects.toString(deepValleyAmount, "-"),
+			meterStart, meterEnd, totalKwh, totalSunKwh, totalAmount, vin, tradeType, getTradeTypeDesc(tradeType), tradeTime, stopReasonStr, cardNo);
 
 		// todo upload
 

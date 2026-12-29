@@ -1,64 +1,75 @@
 package com.csf.vcpp.rabbitmq;
 
+import com.csf.vcpp.config.AppConfig;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.FanoutExchange;
 import org.springframework.amqp.core.Queue;
-import org.springframework.amqp.core.TopicExchange;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 
 /**
- * 与上层平台交互的 RabbitMQ 拓扑声明。
+ * 与上层平台交互的 RabbitMQ 拓扑声明（全部 fanout，无路由键）。
  * <p>
- * 下行：平台发布到主题交换机 {@value #EXCHANGE}，路由键 {@value #CMD_ROUTING_KEY} 投递到队列 {@value #CMD_QUEUE}。
- * 上行：设备数据按路由键 {@code vcpp.data|ops|trade.{桩号}} 发布到同一交换机，由平台侧按需绑定消费。
+ * 交换机：
+ * <ul>
+ *   <li>{@value #EXCHANGE_CMD}：平台下发指令，每个 vcpp 实例各自绑定 {@code vcpp.queue.{id}}，
+ *       同一条指令每个实例都消费一遍；</li>
+ *   <li>{@value #EXCHANGE_DATA}：vcpp 上送充电实时数据，平台服务监听消费；</li>
+ *   <li>{@value #EXCHANGE_ORDER}：vcpp 上送交易记录，平台服务监听消费。</li>
+ * </ul>
  * </p>
  */
 @Configuration
+@DependsOn("appConfig")
 public class RabbitConfig {
 
-	/**
-	 * 平台交互主题交换机
-	 */
-	public static final String EXCHANGE = "vcpp.exchange";
+	/** 平台下发指令交换机 */
+	public static final String EXCHANGE_CMD = "vcpp.cmd";
 
-	/**
-	 * 平台下行指令队列
-	 */
-	public static final String CMD_QUEUE = "vcpp.cmd";
+	/** 充电实时数据交换机 */
+	public static final String EXCHANGE_DATA = "vcpp.data";
 
-	/**
-	 * 平台下行指令路由键
-	 */
-	public static final String CMD_ROUTING_KEY = "vcpp.cmd";
+	/** 交易记录交换机 */
+	public static final String EXCHANGE_ORDER = "vcpp.order";
 
-	/**
-	 * 上行数据路由键前缀：设备状态 / 一般数据
-	 */
-	public static final String DATA_ROUTING_KEY_PREFIX = "vcpp.data.";
+	/** 实例指令队列前缀：vcpp.queue.{id} */
+	public static final String CMD_QUEUE_PREFIX = "vcpp.queue.";
 
-	/**
-	 * 上行数据路由键前缀：登录 / 电价等运营信息
-	 */
-	public static final String OPS_ROUTING_KEY_PREFIX = "vcpp.ops.";
+	private final AppConfig appConfig;
 
-	/**
-	 * 上行数据路由键前缀：订单
-	 */
-	public static final String TRADE_ROUTING_KEY_PREFIX = "vcpp.trade.";
+	public RabbitConfig(AppConfig appConfig) {
+		this.appConfig = appConfig;
+	}
+
+	/** 当前实例的指令队列名，依赖 AppConfig.id 初始化完成 */
+	public String cmdQueueName() {
+		return CMD_QUEUE_PREFIX + appConfig.getId();
+	}
 
 	@Bean
-	public TopicExchange vcppExchange() {
-		return new TopicExchange(EXCHANGE, true, false);
+	public FanoutExchange vcppCmdExchange() {
+		return new FanoutExchange(EXCHANGE_CMD, true, false);
+	}
+
+	@Bean
+	public FanoutExchange vcppDataExchange() {
+		return new FanoutExchange(EXCHANGE_DATA, true, false);
+	}
+
+	@Bean
+	public FanoutExchange vcppOrderExchange() {
+		return new FanoutExchange(EXCHANGE_ORDER, true, false);
 	}
 
 	@Bean
 	public Queue cmdQueue() {
-		return new Queue(CMD_QUEUE, true);
+		return new Queue(cmdQueueName(), true);
 	}
 
 	@Bean
-	public Binding cmdBinding(Queue cmdQueue, TopicExchange vcppExchange) {
-		return BindingBuilder.bind(cmdQueue).to(vcppExchange).with(CMD_ROUTING_KEY);
+	public Binding cmdBinding(Queue cmdQueue, FanoutExchange vcppCmdExchange) {
+		return BindingBuilder.bind(cmdQueue).to(vcppCmdExchange);
 	}
 }
