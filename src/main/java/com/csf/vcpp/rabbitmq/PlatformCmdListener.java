@@ -21,7 +21,7 @@ import org.springframework.util.ObjectUtils;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 平台下行指令消费者：消费当前实例的 {@code vcpp.queue.{id}} 队列，解析 JSON 字符串后按协议分发到对应执行器。
+ * 下行指令消费者：消费当前实例的 {@code vcpp.queue.{id}} 队列，解析 JSON 字符串后按协议分发到对应执行器。
  * <p>
  * 依赖 {@code appConfig} 与 {@code rabbitConfig} 初始化完成（AppConfig.id 就绪）后再启动监听。
  * </p>

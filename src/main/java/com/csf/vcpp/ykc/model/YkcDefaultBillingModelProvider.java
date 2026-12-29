@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 默认计费模型提供者（平台侧计费模型接口尚未对接，先按配置给出可用默认值）。
+ * 默认计费模型提供者（按配置给出默认值，使用方可通过计费模型下发接口覆盖）。
  * <p>
  * 费率段数由 {@code vcpp.ykc-billing-section-count} 决定：
  * </p>

@@ -158,7 +158,7 @@ Netty 读事件 (ByteBuf，先 retain 再交异步线程)
 
 > `YkcAckUtil.createAck` 会**接管并在组包结束后释放**传入的 `msgBody`，调用方不得再使用或重复释放。
 
-下行消息格式（平台侧）：
+下行消息格式：
 
 ```json
 { "protocol": "ykc", "versionLabel": "V18", "cmdType": "START_CHARGE", "deviceNo": "桩号", "data": {} }
@@ -166,16 +166,15 @@ Netty 读事件 (ByteBuf，先 retain 再交异步线程)
 
 已实现的平台指令：`LOGIN`、`BILLING_MODEL`、`RESTART`、`TIME_SYNC`、`START_CHARGE`、`PARALLEL_CHARGE`、`STOP_CHARGE`。
 
-### 3.5 平台 RabbitMQ 约定
+### 3.5 RabbitMQ 约定
 
-主题交换机 `vcpp.exchange`，下行队列 `vcpp.cmd`，路由键约定：
+三个 fanout 交换机（无路由键），消息体统一为 JSON 字符串；上层平台由使用方自行实现，按需声明队列绑定消费：
 
-| 方向 | 队列 / 路由键 |
-| --- | --- |
-| 平台 ⬇️ 指令 | 队列 `vcpp.cmd`（路由键 `vcpp.cmd`） |
-| 设备 ⬆️ 状态 / 一般数据 | `vcpp.data/{桩号}` |
-| 设备 ⬆️ 登录 / 电价等运营信息 | `vcpp.ops/{桩号}` |
-| 设备 ⬆️ 订单 | `vcpp.trade/{桩号}` |
+| 交换机 | 方向 | vcpp 声明的队列 | 说明 |
+| --- | --- | --- | --- |
+| `vcpp.cmd` | ⬇️ 消费 | `vcpp.queue.{id}` | 接收下发指令，每个实例各自绑定一个队列，同一条消息每个实例消费一遍 |
+| `vcpp.data` | ⬆️ 发布 | — | 充电实时数据 / 运营信息 |
+| `vcpp.order` | ⬆️ 发布 | — | 交易记录 |
 
 ### 3.6 计费模型（价格模型）
 

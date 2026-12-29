@@ -30,7 +30,7 @@ tcp 服务端口:
 
 ## 登录接口
 
-桩上送 `0x01` 登录帧后，vcpp 调用平台 HTTP 接口校验（地址由 `vcpp.api` 配置）：
+桩上送 `0x01` 登录帧后，vcpp 调用使用方提供的 HTTP 登录接口校验（地址由 `vcpp.api` 配置）：
 
 ```
 POST {vcpp.api}/vcpp/device/login
@@ -38,7 +38,7 @@ POST {vcpp.api}/vcpp/device/login
 响应:   {code: 200, success: true, data: {baseApi: "<二维码 base uri>"}}
 ```
 
-- 平台按 `deviceNo` 查桩并校验 `status=1`（禁用桩拒绝登录），通过后回写桩上报信息，并返回电站配置的 `baseApi`（二维码 base uri）。
+- 使用方按 `deviceNo` 校验设备并返回 `baseApi`（二维码 base uri），登录校验逻辑由使用方自行实现。
 - 登录成功：绑定 `桩号 -> Channel`，下发对时与二维码前缀 `baseApi?No=<14位桩号>`，桩侧再拼 2 位枪号。
 - 登录失败：先回 `0x01` 登录失败应答，再断开 TCP 连接。
 

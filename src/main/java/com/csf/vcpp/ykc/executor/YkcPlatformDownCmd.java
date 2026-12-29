@@ -105,7 +105,7 @@ public abstract class YkcPlatformDownCmd extends YkcCmdExecutor {
 	}
 
 	/**
-	 * 平台侧附加字段（hex 字符串或字节数组）写入消息体尾部
+	 * 指令附加字段（hex 字符串或字节数组）写入消息体尾部
 	 */
 	private void applyExtra(CmdMsg<?> cmdMsg, YkcMsgData data) {
 		Object payload = cmdMsg.getData();

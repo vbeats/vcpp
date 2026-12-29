@@ -1,6 +1,7 @@
 package com.csf.vcpp.rabbitmq;
 
 import com.alibaba.fastjson2.JSON;
+import com.csf.vcpp.upstream.UpstreamDataMsg;
 import com.csf.vcpp.upstream.UpstreamPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -8,13 +9,10 @@ import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 上行数据上报 RabbitMQ 实现：以 JSON 字符串投递到 fanout 交换机，由平台服务监听消费。
+ * 上行数据上报 RabbitMQ 实现：以 JSON 字符串投递到 fanout 交换机，由使用方自行声明队列绑定消费。
  * <p>
  * 实时数据 / 运营信息 -> {@value RabbitConfig#EXCHANGE_DATA}；交易记录 -> {@value RabbitConfig#EXCHANGE_ORDER}。
  * </p>
@@ -23,8 +21,6 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class RabbitUpstreamPublisher implements UpstreamPublisher {
-
-	private static final DateTimeFormatter EVENT_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
 
 	private final RabbitTemplate rabbitTemplate;
 
@@ -44,15 +40,14 @@ public class RabbitUpstreamPublisher implements UpstreamPublisher {
 	}
 
 	private void send(String exchange, String event, String deviceNo, Object payload) {
-		Map<String, Object> message = new LinkedHashMap<>();
-		message.put("event", event);
-		message.put("deviceNo", deviceNo);
-		message.put("eventTime", LocalDateTime.now().format(EVENT_TIME_FORMATTER));
-		if (payload instanceof Map<?, ?> map) {
-			map.forEach((k, v) -> message.put(String.valueOf(k), v));
-		} else {
-			message.put("payload", payload);
+		UpstreamDataMsg<Object> message = new UpstreamDataMsg<>();
+		message.setEvent(event);
+		message.setDeviceNo(deviceNo);
+		message.setGunNo(guessGunNo(payload));
+		if (payload instanceof Map<?, ?> map && map.get("versionLabel") instanceof String versionLabel) {
+			message.setVersionLabel(versionLabel);
 		}
+		message.setData(payload);
 		try {
 			rabbitTemplate.convertAndSend(exchange, "", JSON.toJSONString(message),
 					msg -> {
@@ -63,5 +58,26 @@ public class RabbitUpstreamPublisher implements UpstreamPublisher {
 			// 上行通道不可用时仅记录日志，不影响设备 TCP 接入
 			log.warn("[upstream] RabbitMQ 发送失败, exchange: {}, event: {}", exchange, event, e);
 		}
+	}
+
+	private Integer guessGunNo(Object payload) {
+		if (!(payload instanceof Map<?, ?> map)) {
+			return null;
+		}
+		Object gun = map.get("gunNo");
+		if (gun == null) {
+			gun = map.get("枪号");
+		}
+		if (gun instanceof Number n) {
+			return n.intValue();
+		}
+		if (gun instanceof String s) {
+			try {
+				return Integer.parseInt(s.trim());
+			} catch (NumberFormatException ignored) {
+				return null;
+			}
+		}
+		return null;
 	}
 }

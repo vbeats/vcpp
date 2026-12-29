@@ -10,14 +10,14 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
 
 /**
- * 与上层平台交互的 RabbitMQ 拓扑声明（全部 fanout，无路由键）。
+ * RabbitMQ 拓扑声明（全部 fanout，无路由键），上层平台由使用方自行实现。
  * <p>
  * 交换机：
  * <ul>
- *   <li>{@value #EXCHANGE_CMD}：平台下发指令，每个 vcpp 实例各自绑定 {@code vcpp.queue.{id}}，
+ *   <li>{@value #EXCHANGE_CMD}：指令下发，每个 vcpp 实例各自绑定 {@code vcpp.queue.{id}}，
  *       同一条指令每个实例都消费一遍；</li>
- *   <li>{@value #EXCHANGE_DATA}：vcpp 上送充电实时数据，平台服务监听消费；</li>
- *   <li>{@value #EXCHANGE_ORDER}：vcpp 上送交易记录，平台服务监听消费。</li>
+ *   <li>{@value #EXCHANGE_DATA}：vcpp 上送充电实时数据，由使用方自行声明队列绑定消费；</li>
+ *   <li>{@value #EXCHANGE_ORDER}：vcpp 上送交易记录，由使用方自行声明队列绑定消费。</li>
  * </ul>
  * </p>
  */
@@ -25,7 +25,7 @@ import org.springframework.context.annotation.DependsOn;
 @DependsOn("appConfig")
 public class RabbitConfig {
 
-	/** 平台下发指令交换机 */
+	/** 指令下发交换机 */
 	public static final String EXCHANGE_CMD = "vcpp.cmd";
 
 	/** 充电实时数据交换机 */
