@@ -1,6 +1,7 @@
 package com.csf.vcpp.ykc.cmd.v21.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.utils.BinUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
@@ -9,12 +10,15 @@ import com.csf.vcpp.ykc.model.YkcMsgData;
 import com.csf.vcpp.ykc.utils.YkcExceptionUtil;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V21;
 
@@ -26,8 +30,11 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V21;
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 @ProtocolCmd(value = FrameType.REAL_TIME_DATA_UP, protocols = {V21})
 public class YkcV21RealTimeDataUpCmd extends YkcCmdExecutor {
+
+	private final UpstreamPublisherGateway publisher;
 
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
@@ -108,6 +115,31 @@ public class YkcV21RealTimeDataUpCmd extends YkcCmdExecutor {
 			cq, getCqDesc(cq), outVol, outCurrent, gunTemp, gunNum, soc, batteryMaxTemp,
 			totalChargeTime, remainChargeTime, chargeKwh, sunChargeKwh, chargeAmount, exceptionInfo,
 			pileTemp, smokeStatus, getSmokeDesc(smokeStatus), meterValue);
+
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("tradeNo", tradeNo);
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", gunNo & 0xFF);
+		payload.put("gunStatus", gunStatus & 0xFF);
+		payload.put("gunHome", gw & 0xFF);
+		payload.put("plugged", cq & 0xFF);
+		payload.put("outVol", outVol);
+		payload.put("outCurrent", outCurrent);
+		payload.put("gunTemp", gunTemp);
+		payload.put("gunNum", gunNum);
+		payload.put("soc", soc & 0xFF);
+		payload.put("batteryMaxTemp", batteryMaxTemp);
+		payload.put("totalChargeTime", totalChargeTime);
+		payload.put("remainChargeTime", remainChargeTime);
+		payload.put("chargeKwh", chargeKwh);
+		payload.put("sunChargeKwh", sunChargeKwh);
+		payload.put("chargeAmount", chargeAmount);
+		payload.put("exceptionInfo", exceptionInfo);
+		payload.put("pileTemp", pileTemp);
+		payload.put("smokeStatus", smokeStatus & 0xFF);
+		payload.put("meterValue", meterValue);
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, FrameType.REAL_TIME_DATA_UP.name(), payload);
 	}
 
 	private String getGunStatusDesc(byte gunStatus) {

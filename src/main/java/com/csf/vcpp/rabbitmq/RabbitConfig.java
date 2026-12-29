@@ -9,6 +9,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * RabbitMQ 拓扑声明（全部 fanout，无路由键），上层平台由使用方自行实现。
  * <p>
@@ -63,9 +66,17 @@ public class RabbitConfig {
 		return new FanoutExchange(EXCHANGE_ORDER, true, false);
 	}
 
+	/**
+	 * 实例指令队列：持久化 + 自动删除（不能声明为非持久化的非独占队列，RabbitMQ 已禁止 transient_nonexcl_queues），
+	 * 实例下线后由 autoDelete 删除且不残留积压指令；x-expires 兜底清理从未被消费的孤儿队列（5 分钟），
+	 * x-message-ttl 限制指令有效期（30 秒，消息消费侧另有 eventTime 20 秒校验）。
+	 */
 	@Bean
 	public Queue cmdQueue() {
-		return new Queue(cmdQueueName(), true);
+		Map<String, Object> args = new HashMap<>();
+		args.put("x-expires", 300000);
+		args.put("x-message-ttl", 30000);
+		return new Queue(cmdQueueName(), true, false, true, args);
 	}
 
 	@Bean

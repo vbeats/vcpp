@@ -1,6 +1,7 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
@@ -21,6 +24,9 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @RequiredArgsConstructor
 @ProtocolCmd(value = FrameType.CHARGING_BMS_QA, protocols = {V15, V16, V17, V18, V21})
 public class YkcV15ChargingBmsQaUpCmd extends YkcCmdExecutor { // 充电过程BMS需求&充电机输出
+
+	private final UpstreamPublisherGateway publisher;
+
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
 		ByteBuf body = data.getMsgBody();
@@ -91,6 +97,25 @@ public class YkcV15ChargingBmsQaUpCmd extends YkcCmdExecutor { // 充电过程BM
 				---------------------------------
 				""",
 			versionLabel, tradeNo, deviceNo, gunNo, voltageDemand, currentDemand, chargeMode, getDesc(chargeMode), voltageMeasurement, currentMeasurement, batteryMaxVol, batteryMaxVolGroup, soc, remainingChargeTime, voltageOutput, currentOutput, totalChargeTime);
+
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("tradeNo", tradeNo);
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", gunNo & 0xFF);
+		payload.put("voltageDemand", voltageDemand);
+		payload.put("currentDemand", currentDemand);
+		payload.put("chargeMode", chargeMode & 0xFF);
+		payload.put("voltageMeasurement", voltageMeasurement);
+		payload.put("currentMeasurement", currentMeasurement);
+		payload.put("batteryMaxVol", batteryMaxVol);
+		payload.put("batteryMaxVolGroup", batteryMaxVolGroup);
+		payload.put("soc", soc & 0xFF);
+		payload.put("remainingChargeTime", remainingChargeTime);
+		payload.put("voltageOutput", voltageOutput);
+		payload.put("currentOutput", currentOutput);
+		payload.put("totalChargeTime", totalChargeTime);
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, FrameType.CHARGING_BMS_QA.name(), payload);
 	}
 
 	private String getDesc(byte mode) {

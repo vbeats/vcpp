@@ -4,6 +4,7 @@ import com.alibaba.fastjson2.JSON;
 import com.csf.vcpp.cmd.CmdMsg;
 import com.csf.vcpp.cmd.CmdType;
 import com.csf.vcpp.ykc.context.YkcServerContext;
+import com.csf.vcpp.ykc.context.YkcSession;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.enums.YkcVersion;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
@@ -19,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.LocalDateTime;
 
 /**
  * 下行指令消费者：消费当前实例的 {@code vcpp.queue.{id}} 队列，解析 JSON 字符串后按协议分发到对应执行器。
@@ -32,6 +35,9 @@ import java.nio.charset.StandardCharsets;
 @DependsOn({"appConfig", "rabbitConfig"})
 public class PlatformCmdListener {
 
+	/** 消息事件时间允许的最大偏差（秒）：消费时与当前系统时间相差超过该值视为过期消息丢弃 */
+	private static final long EVENT_TIME_MAX_OFFSET_SECONDS = 20;
+
 	@RabbitListener(queues = "#{@cmdQueue.name}")
 	public void onMessage(byte[] body, com.rabbitmq.client.Channel channel, @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag) {
 		String message = new String(body, StandardCharsets.UTF_8);
@@ -40,6 +46,9 @@ public class PlatformCmdListener {
 			CmdMsg cmdMsg = JSON.parseObject(message, CmdMsg.class);
 			if (cmdMsg == null || !"ykc".equals(cmdMsg.getProtocol())) {
 				log.warn("【云快充】⬇️ 平台消息解析失败或协议不支持: {}", message);
+			} else if (isEventTimeExpired(cmdMsg.getEventTime())) {
+				log.warn("【云快充】⬇️ 平台消息 eventTime 与当前时间相差超过 {}s, 丢弃: eventTime={}, now={}",
+					EVENT_TIME_MAX_OFFSET_SECONDS, cmdMsg.getEventTime(), LocalDateTime.now());
 			} else {
 				handleYkcCmd(cmdMsg);
 			}
@@ -48,6 +57,14 @@ public class PlatformCmdListener {
 		} finally {
 			ack(channel, deliveryTag);
 		}
+	}
+
+	private boolean isEventTimeExpired(LocalDateTime eventTime) {
+		if (eventTime == null) {
+			return true;
+		}
+		return Duration.between(eventTime, LocalDateTime.now()).abs()
+			.compareTo(Duration.ofSeconds(EVENT_TIME_MAX_OFFSET_SECONDS)) > 0;
 	}
 
 	private void ack(com.rabbitmq.client.Channel channel, long deliveryTag) {
@@ -68,6 +85,17 @@ public class PlatformCmdListener {
 		}
 
 		String versionLabel = cmdMsg.getVersionLabel();
+		if (!YkcVersion.isSupported(versionLabel)) {
+			// 平台未指定或版本非法时，按该桩当前 TCP 连接对应的协议版本兜底
+			YkcSession session = YkcServerContext.getSession(channel);
+			if (session != null && YkcVersion.isSupported(session.getVersionLabel())) {
+				versionLabel = session.getVersionLabel();
+			}
+		}
+		if (!YkcVersion.isSupported(versionLabel)) {
+			log.warn("【云快充】⬇️ 桩号: {} 协议版本未知, 指令丢弃: {}", deviceNo, cmdMsg.getCmdType());
+			return;
+		}
 		CmdType cmdType = cmdMsg.getCmdType();
 		if (cmdType == null) {
 			log.warn("【云快充】⬇️ 指令类型缺失, 丢弃: {}", cmdMsg);

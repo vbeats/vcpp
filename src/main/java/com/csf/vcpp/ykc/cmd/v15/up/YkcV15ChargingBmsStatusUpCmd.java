@@ -1,6 +1,7 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
@@ -11,6 +12,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
 @Service
@@ -18,6 +22,9 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @RequiredArgsConstructor
 @ProtocolCmd(value = FrameType.CHARGING_BMS_STATUS, protocols = {V15, V16, V17, V18, V21})
 public class YkcV15ChargingBmsStatusUpCmd extends YkcCmdExecutor { // 充电过程BMS信息
+
+	private final UpstreamPublisherGateway publisher;
+
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
 		ByteBuf body = data.getMsgBody();
@@ -93,6 +100,25 @@ public class YkcV15ChargingBmsStatusUpCmd extends YkcCmdExecutor { // 充电过�
 			versionLabel, tradeNo, deviceNo, gunNo, maxVoltageCell, maxTemperature, maxTemperatureCell, minTemperature, minTemperatureCell, voltageStatus,
 			getStatusDesc1(voltageStatus), socStatus, getStatusDesc1(socStatus), currentStatus, getStatusDesc3(currentStatus), temperatureStatus, getStatusDesc2(temperatureStatus),
 			insulationStatus, getStatusDesc3(insulationStatus), connectionStatus, getStatusDesc3(connectionStatus), chargeStatus, getStatusDesc4(chargeStatus));
+
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("tradeNo", tradeNo);
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", gunNo & 0xFF);
+		payload.put("maxVoltageCell", maxVoltageCell);
+		payload.put("maxTemperature", maxTemperature);
+		payload.put("maxTemperatureCell", maxTemperatureCell);
+		payload.put("minTemperature", minTemperature);
+		payload.put("minTemperatureCell", minTemperatureCell);
+		payload.put("voltageStatus", voltageStatus & 0xFF);
+		payload.put("socStatus", socStatus & 0xFF);
+		payload.put("currentStatus", currentStatus & 0xFF);
+		payload.put("temperatureStatus", temperatureStatus & 0xFF);
+		payload.put("insulationStatus", insulationStatus & 0xFF);
+		payload.put("connectionStatus", connectionStatus & 0xFF);
+		payload.put("chargeStatus", chargeStatus & 0xFF);
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, FrameType.CHARGING_BMS_STATUS.name(), payload);
 	}
 
 	private String getStatusDesc1(byte status) {
