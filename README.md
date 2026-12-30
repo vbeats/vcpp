@@ -35,11 +35,11 @@ tcp 服务端口:
 ```
 POST {vcpp.api}/vcpp/device/login
 请求体: {deviceNo, pileType, gunCount, protocolVersion, mcuVersion, netType, sim, supplier}
-响应:   {code: 200, success: true, data: {baseApi: "<二维码 base uri>"}}
+响应:   {code: 200, success: true, data: {baseApi: "<二维码 base uri>", qrCodeMode: 1}}
 ```
 
-- 使用方按 `deviceNo` 校验设备并返回 `baseApi`（二维码 base uri），登录校验逻辑由使用方自行实现。
-- 登录成功：绑定 `桩号 -> Channel`，下发对时与二维码前缀 `baseApi?No=<14位桩号>`，桩侧再拼 2 位枪号。
+- 使用方按 `deviceNo` 校验设备并返回 `baseApi`（二维码 base uri）与 `qrCodeMode`（下发二维码模式，云快充 1.5 补充协议二维码格式：0 仅桩号；1 带枪号），登录校验逻辑由使用方自行实现。
+- 登录成功：绑定 `桩号 -> Channel`，下发对时与二维码前缀 `baseApi?No=`（0xF0 格式取 `qrCodeMode`，未返回默认 1），桩侧按格式补 14 位桩编号或 14 位桩编号+2 位枪编号，即 `No=桩号+枪号`。
 - 登录失败：先回 `0x01` 登录失败应答，再断开 TCP 连接。
 
 ## 价格模型
@@ -52,7 +52,7 @@ BillingModel: 48时段对应电价, 起止时间 + BillingSection集合对应索
 
 ## RabbitMQ 消息通信
 
-vcpp 自身声明三个 fanout 交换机与实例消费队列（无路由键），消息体统一为 JSON 字符串，`eventTime` 为消息事件时间：
+vcpp 自身声明三个 fanout 交换机与实例消费队列（无路由键），消息体统一为 JSON 字符串，`eventTime` 为消息事件时间；上行消息中 `event` 为协议无关的平台业务事件标识（`START_CHARGE_RESULT`/`HANDSHAKE`/`PARAM_CONFIG`/`BMS_DEMAND`/`BMS_STATUS`/`BMS_STOP`/`REAL_TIME_DATA`/`TRADE_BILL`），`rawEvent` 保留原始协议帧名，`protocol` 区分来源协议，平台按 `event` 处理/落库：
 
 | 交换机 | 方向 | vcpp 声明的队列 | 说明 |
 | --- | --- | --- | --- |

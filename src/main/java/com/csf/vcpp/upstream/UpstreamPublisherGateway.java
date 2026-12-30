@@ -24,17 +24,17 @@ public class UpstreamPublisherGateway implements UpstreamPublisher {
 	}
 
 	@Override
-	public void publishData(String deviceNo, String event, Object payload) {
-		publishers.forEach(p -> p.publishData(deviceNo, event, payload));
+	public void publishData(String deviceNo, String event, String rawEvent, Object payload) {
+		publishers.forEach(p -> p.publishData(deviceNo, event, rawEvent, payload));
 	}
 
 	@Override
-	public void publishOps(String deviceNo, String event, Object payload) {
-		publishers.forEach(p -> p.publishOps(deviceNo, event, payload));
+	public void publishOps(String deviceNo, String event, String rawEvent, Object payload) {
+		publishers.forEach(p -> p.publishOps(deviceNo, event, rawEvent, payload));
 	}
 
 	@Override
-	public void publishTrade(String deviceNo, String event, Object payload) {
-		publishers.forEach(p -> p.publishTrade(deviceNo, event, payload));
+	public void publishTrade(String deviceNo, String event, String rawEvent, Object payload) {
+		publishers.forEach(p -> p.publishTrade(deviceNo, event, rawEvent, payload));
 	}
 }

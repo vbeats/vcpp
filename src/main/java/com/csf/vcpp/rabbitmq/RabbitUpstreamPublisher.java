@@ -25,23 +25,24 @@ public class RabbitUpstreamPublisher implements UpstreamPublisher {
 	private final RabbitTemplate rabbitTemplate;
 
 	@Override
-	public void publishData(String deviceNo, String event, Object payload) {
-		send(RabbitConfig.EXCHANGE_DATA, event, deviceNo, payload);
+	public void publishData(String deviceNo, String event, String rawEvent, Object payload) {
+		send(RabbitConfig.EXCHANGE_DATA, event, rawEvent, deviceNo, payload);
 	}
 
 	@Override
-	public void publishOps(String deviceNo, String event, Object payload) {
-		send(RabbitConfig.EXCHANGE_DATA, event, deviceNo, payload);
+	public void publishOps(String deviceNo, String event, String rawEvent, Object payload) {
+		send(RabbitConfig.EXCHANGE_DATA, event, rawEvent, deviceNo, payload);
 	}
 
 	@Override
-	public void publishTrade(String deviceNo, String event, Object payload) {
-		send(RabbitConfig.EXCHANGE_ORDER, event, deviceNo, payload);
+	public void publishTrade(String deviceNo, String event, String rawEvent, Object payload) {
+		send(RabbitConfig.EXCHANGE_ORDER, event, rawEvent, deviceNo, payload);
 	}
 
-	private void send(String exchange, String event, String deviceNo, Object payload) {
+	private void send(String exchange, String event, String rawEvent, String deviceNo, Object payload) {
 		UpstreamDataMsg<Object> message = new UpstreamDataMsg<>();
 		message.setEvent(event);
+		message.setRawEvent(rawEvent);
 		message.setDeviceNo(deviceNo);
 		message.setGunNo(guessGunNo(payload));
 		if (payload instanceof Map<?, ?> map && map.get("versionLabel") instanceof String versionLabel) {

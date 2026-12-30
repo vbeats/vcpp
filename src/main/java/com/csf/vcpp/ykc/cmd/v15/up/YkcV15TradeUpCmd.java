@@ -2,6 +2,8 @@ package com.csf.vcpp.ykc.cmd.v15.up;
 
 import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.utils.BinUtil;
 import com.csf.vcpp.utils.CP56Time2aUtil;
@@ -19,6 +21,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V15;
@@ -31,6 +35,7 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V16;
 public class YkcV15TradeUpCmd extends YkcCmdExecutor { // 交易记录
 
 	private final YkcV15TradeDownCmd ykcV15TradeDownCmd;
+	private final UpstreamPublisherGateway publisher;
 
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
@@ -194,7 +199,47 @@ public class YkcV15TradeUpCmd extends YkcCmdExecutor { // 交易记录
 			Objects.toString(deepValley, "-"), Objects.toString(deepValleyKwh, "-"), Objects.toString(deepValleySunKwh, "-"), Objects.toString(deepValleyAmount, "-"),
 			meterStart, meterEnd, totalKwh, totalSunKwh, totalAmount, vin, tradeType, getTradeTypeDesc(tradeType), tradeTime, stopReasonStr, cardNo);
 
-		// todo upload
+		// 交易账单上报 vcpp.order（0x3B 普通 / 0xB3 深谷复用本解析）
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("tradeNo", tradeNo);
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", gunNo & 0xFF);
+		payload.put("startTime", startTime);
+		payload.put("endTime", endTime);
+		payload.put("jian", jian);
+		payload.put("jianKwh", jianKwh);
+		payload.put("jianSunKwh", jianSunKwh);
+		payload.put("jianAmount", jianAmount);
+		payload.put("feng", feng);
+		payload.put("fengKwh", fengKwh);
+		payload.put("fengSunKwh", fengSunKwh);
+		payload.put("fengAmount", fengAmount);
+		payload.put("ping", ping);
+		payload.put("pingKwh", pingKwh);
+		payload.put("pingSunKwh", pingSunKwh);
+		payload.put("pingAmount", pingAmount);
+		payload.put("gu", gu);
+		payload.put("guKwh", guKwh);
+		payload.put("guSunKwh", guSunKwh);
+		payload.put("guAmount", guAmount);
+		payload.put("deepValley", deepValley);
+		payload.put("deepValleyKwh", deepValleyKwh);
+		payload.put("deepValleySunKwh", deepValleySunKwh);
+		payload.put("deepValleyAmount", deepValleyAmount);
+		payload.put("meterStart", meterStart);
+		payload.put("meterEnd", meterEnd);
+		payload.put("totalKwh", totalKwh);
+		payload.put("totalSunKwh", totalSunKwh);
+		payload.put("totalAmount", totalAmount);
+		payload.put("vin", vin);
+		payload.put("tradeType", tradeType & 0xFF);
+		payload.put("tradeTime", tradeTime);
+		payload.put("stopReason", stopReasonStr);
+		payload.put("cardNo", cardNo);
+		payload.put("versionLabel", versionLabel);
+		FrameType frameType = FrameType.getByValue(data.getFrameType());
+		publisher.publishTrade(deviceNo, UpstreamEvent.TRADE_BILL,
+			frameType == null ? FrameType.TRADE_UP.name() : frameType.name(), payload);
 
 		// ack
 		data.setTradeNo(tradeNo);

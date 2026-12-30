@@ -3,6 +3,7 @@ package com.csf.vcpp.ykc.schema;
 import com.csf.vcpp.upstream.UpstreamPublisher;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
+import com.csf.vcpp.ykc.utils.YkcUpstreamEventMapper;
 import com.csf.vcpp.ykc.model.YkcMsgData;
 import com.csf.vcpp.ykc.utils.YkcSchemaValue;
 import io.netty.channel.Channel;
@@ -67,10 +68,12 @@ public class YkcSchemaUpCmd extends YkcCmdExecutor {
 		if (publisher != null && StringUtils.hasText(deviceNo)) {
 			payload.put("deviceNo", deviceNo);
 			payload.put("versionLabel", versionLabel);
+			String event = YkcUpstreamEventMapper.map(frameType);
+			String rawEvent = frameType.name();
 			switch (topic) {
-				case TRADE -> publisher.publishTrade(deviceNo, frameType.name(), payload);
-				case OPS -> publisher.publishOps(deviceNo, frameType.name(), payload);
-				default -> publisher.publishData(deviceNo, frameType.name(), payload);
+				case TRADE -> publisher.publishTrade(deviceNo, event, rawEvent, payload);
+				case OPS -> publisher.publishOps(deviceNo, event, rawEvent, payload);
+				default -> publisher.publishData(deviceNo, event, rawEvent, payload);
 			}
 		}
 	}

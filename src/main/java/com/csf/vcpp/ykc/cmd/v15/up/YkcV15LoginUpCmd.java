@@ -32,6 +32,9 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @ProtocolCmd(value = FrameType.LOGIN, protocols = {V15, V16, V17})
 public class YkcV15LoginUpCmd extends YkcCmdExecutor {    // 充电桩登录上送
 
+	/** 登录应答未返回 qrCodeMode 时的默认二维码格式：1 带枪号（No=桩号+枪号） */
+	private static final int DEFAULT_QR_CODE_MODE = 1;
+
 	private final ApiClient apiClient;
 	private final YkcV15LoginDownCmd ykcV15LoginDownCmd;
 	private final YkcV15TimeSyncDownCmd ykcV15TimeSyncDownCmd;
@@ -90,6 +93,7 @@ public class YkcV15LoginUpCmd extends YkcCmdExecutor {    // 充电桩登录上�
 
 		boolean loginValid = loginResp != null && Boolean.TRUE.equals(loginResp.getSuccess());
 		String baseApi = loginValid ? extractBaseApi(loginResp) : null;
+		int qrCodeMode = loginValid ? extractQrCodeMode(loginResp) : DEFAULT_QR_CODE_MODE;
 
 		// 登录认证应答
 		byte loginRes = 0x01; // 0x00：登陆成功 0x01:登陆失败
@@ -118,7 +122,7 @@ public class YkcV15LoginUpCmd extends YkcCmdExecutor {    // 充电桩登录上�
 			ykcV15TimeSyncDownCmd.execute(channel, versionLabel, data);
 
 			// 下发桩屏幕二维码
-			sendQr(channel, versionLabel, data, baseApi, deviceNo);
+			sendQr(channel, versionLabel, data, baseApi, deviceNo, qrCodeMode);
 		} else {
 			// 登录失败应答已写出后再断开连接，避免直接关闭导致桩侧收不到应答
 			channel.close();
@@ -155,11 +159,35 @@ public class YkcV15LoginUpCmd extends YkcCmdExecutor {    // 充电桩登录上�
 	}
 
 	/**
-	 * 下发桩屏幕二维码：前缀 baseApi + "?No=" + 桩号，桩侧再拼 2 位枪号，
-	 * 最终 No 为「14 位桩号 + 2 位枪号」直接拼接。
-	 * 通过 0xF0 下发二维码前缀，格式 0x00（前缀+枪编号）。
+	 * 从登录应答中提取下发二维码模式（云快充 1.5 补充协议二维码格式）：0 仅桩号;1 带枪号，未返回按默认 1 处理
 	 */
-	private void sendQr(Channel channel, String versionLabel, YkcMsgData data, String baseApi, String deviceNo) {
+	private int extractQrCodeMode(R r) {
+		Object data = r == null ? null : r.getData();
+		Object mode = null;
+		if (data instanceof Map<?, ?> map) {
+			mode = map.get("qrCodeMode");
+		}
+		if (mode == null) {
+			return DEFAULT_QR_CODE_MODE;
+		}
+		try {
+			int value = Integer.parseInt(String.valueOf(mode));
+			if (value == 0 || value == 1) {
+				return value;
+			}
+		} catch (NumberFormatException ignored) {
+			// 非法值回退默认模式
+		}
+		log.warn("【云快充】登录应答 qrCodeMode={} 无效，按默认 1(带枪号)处理", mode);
+		return DEFAULT_QR_CODE_MODE;
+	}
+
+	/**
+	 * 下发桩屏幕二维码：云快充 1.5 补充协议 0xF0，仅下发前缀 baseApi + "?No="，
+	 * 桩侧按二维码格式自动补 14 位桩编号（0x00）或 14 位桩编号+2 位枪编号（0x01）。
+	 * 未配置/未返回模式时默认 1，即 No=桩号+枪号。
+	 */
+	private void sendQr(Channel channel, String versionLabel, YkcMsgData data, String baseApi, String deviceNo, int qrCodeMode) {
 		if (baseApi == null || baseApi.isBlank()) {
 			log.warn("【云快充】{} ⬆️ 登录请求 - 桩号: {} 未获取到 baseApi, 跳过二维码下发", versionLabel, deviceNo);
 			return;
@@ -170,19 +198,19 @@ public class YkcV15LoginUpCmd extends YkcCmdExecutor {    // 充电桩登录上�
 			return;
 		}
 
-		String prefix = baseApi + "?No=" + deviceNo;
+		String prefix = baseApi + "?No=";
 		byte[] prefixBytes = prefix.getBytes(StandardCharsets.US_ASCII);
 
 		ByteBuf msgBody = Unpooled.buffer(7 + 2 + prefixBytes.length);
 		msgBody.writeBytes(data.getDeviceNoBytes()); // 桩编码(7B BCD)
-		msgBody.writeByte(0x00);                     // 二维码格式：0x00 前缀+枪编号
+		msgBody.writeByte((byte) qrCodeMode);        // 二维码格式：0x00 前缀+桩编号;0x01 前缀+桩编号+枪编号
 		msgBody.writeByte(prefixBytes.length);       // 前缀长度(1B)
 		msgBody.writeBytes(prefixBytes);             // 二维码前缀(ASCII)
 
 		ByteBuf res = YkcAckUtil.createAck(version, data.getSequence(), data.getEncryptFlag(), FrameType.QR_PREFIX, msgBody);
 		YkcAckUtil.write(channel, res);
 
-		log.info("【云快充】{} ⬇️ 登录请求 - 桩号: {} 下发屏幕二维码前缀: {}", versionLabel, deviceNo, prefix);
+		log.info("【云快充】{} ⬇️ 登录请求 - 桩号: {} 下发屏幕二维码前缀(格式 {}): {}", versionLabel, deviceNo, qrCodeMode, prefix);
 	}
 
 	private String getPileTypeDesc(short pileType) {

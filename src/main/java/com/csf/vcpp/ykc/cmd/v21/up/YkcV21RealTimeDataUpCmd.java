@@ -1,6 +1,7 @@
 package com.csf.vcpp.ykc.cmd.v21.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
 import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.utils.BinUtil;
@@ -139,7 +140,7 @@ public class YkcV21RealTimeDataUpCmd extends YkcCmdExecutor {
 		payload.put("smokeStatus", smokeStatus & 0xFF);
 		payload.put("meterValue", meterValue);
 		payload.put("versionLabel", versionLabel);
-		publisher.publishData(deviceNo, FrameType.REAL_TIME_DATA_UP.name(), payload);
+		publisher.publishData(deviceNo, UpstreamEvent.REAL_TIME_DATA, FrameType.REAL_TIME_DATA_UP.name(), payload);
 	}
 
 	private String getGunStatusDesc(byte gunStatus) {

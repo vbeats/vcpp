@@ -1,6 +1,7 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
 import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
@@ -118,7 +119,7 @@ public class YkcV15ChargingBmsStatusUpCmd extends YkcCmdExecutor { // 充电过�
 		payload.put("connectionStatus", connectionStatus & 0xFF);
 		payload.put("chargeStatus", chargeStatus & 0xFF);
 		payload.put("versionLabel", versionLabel);
-		publisher.publishData(deviceNo, FrameType.CHARGING_BMS_STATUS.name(), payload);
+		publisher.publishData(deviceNo, UpstreamEvent.BMS_STATUS, FrameType.CHARGING_BMS_STATUS.name(), payload);
 	}
 
 	private String getStatusDesc1(byte status) {

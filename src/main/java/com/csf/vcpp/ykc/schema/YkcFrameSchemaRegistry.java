@@ -180,8 +180,8 @@ public class YkcFrameSchemaRegistry {
 	// ------------------------------------------------------------------ 并充模式
 
 	private void registerParallel() {
-		// 0xA3 并充模式远程控制启机回复确认
-		def(FrameType.REMOTE_PARALLEL_CHARGE_ACK, ALL, TRADE, FrameSchema.of(
+		// 0xA3 并充模式远程控制启机回复确认（启机结果走 vcpp.data）
+		def(FrameType.REMOTE_PARALLEL_CHARGE_ACK, ALL, OPS, FrameSchema.of(
 				bcdText("交易流水号", 16),
 				bcdHex("桩编号", 7),
 				bcdText("枪号", 1),
@@ -190,8 +190,8 @@ public class YkcFrameSchemaRegistry {
 				uint("主辅枪标记", 1),
 				bcdText("并充序号", 6)));
 
-		// 0xA7 申请启动充电(二)回复确认（V1.8+）
-		def(FrameType.REMOTE_CHARGE2_ACK, V18_21, TRADE, FrameSchema.of(
+		// 0xA7 申请启动充电(二)回复确认（V1.8+，启机结果走 vcpp.data）
+		def(FrameType.REMOTE_CHARGE2_ACK, V18_21, OPS, FrameSchema.of(
 				bcdText("交易流水号", 16),
 				bcdHex("桩编号", 7),
 				bcdText("枪号", 1),

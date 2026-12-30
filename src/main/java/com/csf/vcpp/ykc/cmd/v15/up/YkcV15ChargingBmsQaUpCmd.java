@@ -1,6 +1,7 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
 import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
@@ -115,7 +116,7 @@ public class YkcV15ChargingBmsQaUpCmd extends YkcCmdExecutor { // 充电过程BM
 		payload.put("currentOutput", currentOutput);
 		payload.put("totalChargeTime", totalChargeTime);
 		payload.put("versionLabel", versionLabel);
-		publisher.publishData(deviceNo, FrameType.CHARGING_BMS_QA.name(), payload);
+		publisher.publishData(deviceNo, UpstreamEvent.BMS_DEMAND, FrameType.CHARGING_BMS_QA.name(), payload);
 	}
 
 	private String getDesc(byte mode) {

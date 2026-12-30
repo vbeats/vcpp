@@ -1,6 +1,8 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
@@ -11,6 +13,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
 @Service
@@ -18,6 +23,8 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @RequiredArgsConstructor
 @ProtocolCmd(value = FrameType.REMOTE_CHARGE_ACK, protocols = {V15, V16, V17})
 public class YkcV15RemoteChargetUpCmd extends YkcCmdExecutor { // 远程启机命令回复
+
+	private final UpstreamPublisherGateway publisher;
 
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
@@ -55,6 +62,15 @@ public class YkcV15RemoteChargetUpCmd extends YkcCmdExecutor { // 远程启机�
 
 		log.info("【云快充】{} ⬆️ 远程启动充电命令回复 - 交易流水号: {} 桩号: {} 枪号: {} 启动结果: {}[{}] errCode: {}[{}]",
 			versionLabel, tradeNo, deviceNo, gunNo, res, getResDesc(res), errCode, getErrCodeDesc(errCode));
+
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("tradeNo", tradeNo);
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", gunNo & 0xFF);
+		payload.put("startResult", res & 0xFF);
+		payload.put("errCode", errCode & 0xFF);
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, UpstreamEvent.START_CHARGE_RESULT, FrameType.REMOTE_CHARGE_ACK.name(), payload);
 	}
 
 	private String getResDesc(byte res) {

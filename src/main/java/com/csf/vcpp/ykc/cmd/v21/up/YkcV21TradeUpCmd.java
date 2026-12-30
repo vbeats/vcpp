@@ -2,6 +2,8 @@ package com.csf.vcpp.ykc.cmd.v21.up;
 
 import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.utils.BinUtil;
 import com.csf.vcpp.utils.CP56Time2aUtil;
@@ -20,7 +22,9 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V21;
 
@@ -38,6 +42,7 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V21;
 public class YkcV21TradeUpCmd extends YkcCmdExecutor {
 
 	private final YkcV15TradeDownCmd ykcV15TradeDownCmd;
+	private final UpstreamPublisherGateway publisher;
 
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
@@ -145,6 +150,33 @@ public class YkcV21TradeUpCmd extends YkcCmdExecutor {
 			versionLabel, tradeNo, deviceNo, gunNo, startTime, endTime, meterNo, meterCipher, meterProtocolVersion, encryptType,
 			meterStart, meterEnd, totalKwh, totalSunKwh, totalAmount, vin, tradeType, tradeTime,
 			Integer.toHexString(stopReason & 0xFF).toUpperCase(), cardNo, rateCount, rateDesc, halfHourKwh);
+
+		// 交易账单上报 vcpp.order
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("tradeNo", tradeNo);
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", gunNo & 0xFF);
+		payload.put("startTime", startTime);
+		payload.put("endTime", endTime);
+		payload.put("meterNo", meterNo);
+		payload.put("meterCipher", meterCipher);
+		payload.put("meterProtocolVersion", meterProtocolVersion);
+		payload.put("encryptType", encryptType & 0xFF);
+		payload.put("meterStart", meterStart);
+		payload.put("meterEnd", meterEnd);
+		payload.put("totalKwh", totalKwh);
+		payload.put("totalSunKwh", totalSunKwh);
+		payload.put("totalAmount", totalAmount);
+		payload.put("vin", vin);
+		payload.put("tradeType", tradeType & 0xFF);
+		payload.put("tradeTime", tradeTime);
+		payload.put("stopReason", String.format("0x%02X", stopReason & 0xFF));
+		payload.put("cardNo", cardNo);
+		payload.put("rateCount", rateCount);
+		payload.put("rateDesc", rateDesc);
+		payload.put("halfHourKwh", halfHourKwh);
+		payload.put("versionLabel", versionLabel);
+		publisher.publishTrade(deviceNo, UpstreamEvent.TRADE_BILL, FrameType.TRADE_UP2.name(), payload);
 
 		data.setTradeNo(tradeNo);
 		data.setDeviceNoBytes(deviceNoBytes);

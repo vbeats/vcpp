@@ -1,6 +1,8 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
@@ -13,6 +15,8 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
@@ -21,6 +25,9 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @RequiredArgsConstructor
 @ProtocolCmd(value = FrameType.PARAM_CONFIG, protocols = {V15, V16, V17, V18, V21})
 public class YkcV15ParamConfigUpCmd extends YkcCmdExecutor { // 参数配置
+
+	private final UpstreamPublisherGateway publisher;
+
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
 		ByteBuf body = data.getMsgBody();
@@ -86,5 +93,23 @@ public class YkcV15ParamConfigUpCmd extends YkcCmdExecutor { // 参数配置
 				---------------------------------
 				""",
 			versionLabel, tradeNo, deviceNo, gunNo, batteryMaxVol, batteryMaxCurrent, batteryTotalKwh, maxVol, maxTemp, soc, vol, maxOutVol, minOutVol, maxOutCurrent, minOutCurrent);
+
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("tradeNo", tradeNo);
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", gunNo & 0xFF);
+		payload.put("batteryMaxVol", batteryMaxVol);
+		payload.put("batteryMaxCurrent", batteryMaxCurrent);
+		payload.put("batteryTotalKwh", batteryTotalKwh);
+		payload.put("maxVol", maxVol);
+		payload.put("maxTemp", maxTemp);
+		payload.put("soc", soc);
+		payload.put("vol", vol);
+		payload.put("maxOutVol", maxOutVol);
+		payload.put("minOutVol", minOutVol);
+		payload.put("maxOutCurrent", maxOutCurrent);
+		payload.put("minOutCurrent", minOutCurrent);
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, UpstreamEvent.PARAM_CONFIG, FrameType.PARAM_CONFIG.name(), payload);
 	}
 }
