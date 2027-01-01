@@ -8,3 +8,8 @@ spring:
 
 vcpp:
   api: http://10.88.0.81:8080
+  mq:
+    mqtt:
+      url: ${VCPP_MQTT_URL:tcp://10.88.0.81:1883}
+      username: ${VCPP_MQTT_USERNAME:admin}
+      password: ${VCPP_MQTT_PASSWORD:admin}

@@ -5,6 +5,7 @@ import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.FanoutExchange;
 import org.springframework.amqp.core.Queue;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
@@ -15,17 +16,12 @@ import java.util.Map;
 /**
  * RabbitMQ 拓扑声明（全部 fanout，无路由键），上层平台由使用方自行实现。
  * <p>
- * 交换机：
- * <ul>
- *   <li>{@value #EXCHANGE_CMD}：指令下发，每个 vcpp 实例各自绑定 {@code vcpp.queue.{id}}，
- *       同一条指令每个实例都消费一遍；</li>
- *   <li>{@value #EXCHANGE_DATA}：vcpp 上送充电实时数据，由使用方自行声明队列绑定消费；</li>
- *   <li>{@value #EXCHANGE_ORDER}：vcpp 上送交易记录，由使用方自行声明队列绑定消费。</li>
- * </ul>
+ * 仅在 {@code vcpp.mq.type=rabbit}（缺省）时生效，与 MQTT 传输互斥。
  * </p>
  */
 @Configuration
 @DependsOn("appConfig")
+@ConditionalOnProperty(name = "vcpp.mq.type", havingValue = "rabbit", matchIfMissing = true)
 public class RabbitConfig {
 
 	/** 指令下发交换机 */
@@ -68,13 +64,13 @@ public class RabbitConfig {
 
 	/**
 	 * 实例指令队列：持久化 + 自动删除（不能声明为非持久化的非独占队列，RabbitMQ 已禁止 transient_nonexcl_queues），
-	 * 实例下线后由 autoDelete 删除且不残留积压指令；x-expires 兜底清理从未被消费的孤儿队列（5 分钟），
+	 * 实例在线期间队列空闲属正常情况，不设置 x-expires，避免空闲被误删；
+	 * 仅在实例下线（无消费者）后由 autoDelete 删除且不残留积压指令，
 	 * x-message-ttl 限制指令有效期（30 秒，消息消费侧另有 eventTime 20 秒校验）。
 	 */
 	@Bean
 	public Queue cmdQueue() {
 		Map<String, Object> args = new HashMap<>();
-		args.put("x-expires", 300000);
 		args.put("x-message-ttl", 30000);
 		return new Queue(cmdQueueName(), true, false, true, args);
 	}

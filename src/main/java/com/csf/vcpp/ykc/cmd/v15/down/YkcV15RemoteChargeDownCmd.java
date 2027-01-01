@@ -26,11 +26,16 @@ public class YkcV15RemoteChargeDownCmd extends YkcCmdExecutor { // 运营平台�
 
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
+		if (!BcdUtil.isFixedNumeric(data.getTradeNo(), 16)) {
+			log.error("【云快充】{} 运营平台远程控制启机 交易流水号非法（须为 32 位数字，实为 {}），丢弃数据帧不响应: {}",
+				versionLabel, data.getTradeNo() == null ? 0 : data.getTradeNo().length(), data.getTradeNo());
+			return;
+		}
 		ByteBuf msgBody = Unpooled.buffer(44);
 
 		String deviceNo = BcdUtil.bcdBytesToHex(data.getDeviceNoBytes());
 
-		msgBody.writeBytes(BcdUtil.numStrToBcdBytes(data.getTradeNo()));
+		msgBody.writeBytes(BcdUtil.numStrToBcdBytes(data.getTradeNo())); // 交易流水号固定 16B BCD（32 位）
 		msgBody.writeBytes(data.getDeviceNoBytes());
 
 		msgBody.writeByte(data.getGunNo()); // 枪号

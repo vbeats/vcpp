@@ -166,6 +166,25 @@ Netty 读事件 (ByteBuf，先 retain 再交异步线程)
 
 已实现的平台指令：`LOGIN`、`BILLING_MODEL`、`RESTART`、`TIME_SYNC`、`START_CHARGE`、`PARALLEL_CHARGE`、`STOP_CHARGE`。
 
+上行消息 `UpstreamDataMsg` 格式（实时数据/运营信息走 `vcpp.data`，交易记录走 `vcpp.order`）：
+
+```json
+{
+  "event": "REAL_TIME_DATA",
+  "rawEvent": "REAL_TIME_DATA_UP",
+  "eventTime": "2026-12-31 12:00:00.000",
+  "deviceNo": "37000100010001",
+  "gunNo": 1,
+  "protocol": "ykc",
+  "versionLabel": "V15",
+  "data": {}
+}
+```
+
+- `event`：协议无关业务事件标识，见 `UpstreamEvent`（`START_CHARGE_RESULT`/`HANDSHAKE`/`PARAM_CONFIG`/`BMS_DEMAND`/`BMS_STATUS`/`BMS_STOP`/`REAL_TIME_DATA`/`TRADE_BILL`），平台按此字段处理/落库；未归入统一事件的帧沿用原始帧名。
+- `rawEvent`：原始协议帧名（`FrameType.name()`），仅用于溯源。
+- `gunNo` 桩级数据可为空；`dataType` 为预留字段；`protocol` 默认 `ykc`。
+
 ### 3.5 RabbitMQ 约定
 
 三个 fanout 交换机（无路由键），消息体统一为 JSON 字符串；上层平台由使用方自行实现，按需声明队列绑定消费：
@@ -175,6 +194,9 @@ Netty 读事件 (ByteBuf，先 retain 再交异步线程)
 | `vcpp.cmd` | ⬇️ 消费 | `vcpp.queue.{id}` | 接收下发指令，每个实例各自绑定一个队列，同一条消息每个实例消费一遍 |
 | `vcpp.data` | ⬆️ 发布 | — | 充电实时数据 / 运营信息 |
 | `vcpp.order` | ⬆️ 发布 | — | 交易记录 |
+
+- 传输二选一：`vcpp.mq.type=rabbit`（默认）或 `mqtt`，禁止同时生效。`mqtt` 模式停用全部 RabbitMQ 拓扑/监听器/发布器，改用 Paho MQTT 5 接入 EMQX，topic 为 `vcpp/cmd`、`vcpp/data`、`vcpp/order`（交易记录平台侧使用共享订阅 `$share/{order-shared-group}/vcpp/order`），clientId 为 `{client-id-prefix}-{vcpp.id}`（默认前缀 `vcpp`）。公共解析与消息构造在 `com.csf.vcpp.mq` 的 `PlatformCmdDispatcher`、`UpstreamMessageFactory`。
+- 实例退出时释放资源：MQTT 客户端取消重连、按配置清理 broker 会话/订阅并关闭客户端；RabbitMQ 实例指令队列由 `autoDelete` 删除。
 
 ### 3.6 计费模型（价格模型）
 

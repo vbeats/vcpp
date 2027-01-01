@@ -45,6 +45,12 @@ public abstract class YkcPlatformDownCmd extends YkcCmdExecutor {
 		ByteBuf body = Unpooled.buffer(bodyLength(extraLength));
 		try {
 			if (withTradeNo) {
+				if (!BcdUtil.isFixedNumeric(data.getTradeNo(), 16)) {
+					log.error("【云快充】{} {} 交易流水号非法（须为 32 位数字，实为 {}），丢弃数据帧不响应: {}",
+						versionLabel, frameType.getDesc(),
+						data.getTradeNo() == null ? 0 : data.getTradeNo().length(), data.getTradeNo());
+					return;
+				}
 				body.writeBytes(tradeNoBytes(data));
 			}
 			body.writeBytes(deviceNoBytes(data));
@@ -71,12 +77,7 @@ public abstract class YkcPlatformDownCmd extends YkcCmdExecutor {
 	}
 
 	private byte[] tradeNoBytes(YkcMsgData data) {
-		byte[] bytes = new byte[16];
-		if (StringUtils.hasText(data.getTradeNo())) {
-			byte[] bcd = BcdUtil.numStrToBcdBytes(data.getTradeNo());
-			System.arraycopy(bcd, 0, bytes, 16 - bcd.length, bcd.length);
-		}
-		return bytes;
+		return BcdUtil.numStrToBcdBytes(data.getTradeNo());
 	}
 
 	private byte[] deviceNoBytes(YkcMsgData data) {

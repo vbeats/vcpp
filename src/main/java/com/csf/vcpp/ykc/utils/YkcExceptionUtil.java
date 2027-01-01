@@ -89,8 +89,8 @@ public class YkcExceptionUtil {  // 充电桩异常信息
 			@Override
 			public String getStateDescription(int state) {
 				return switch (state) {
-					case 0 -> "充电机主动中止";
-					case 1 -> "充电机中止(收到CST帧)";
+					case 0 -> "未主动中止";
+					case 1 -> "充电机主动中止";
 					case 2 -> "不可信状态";
 					default -> "未知状态";
 				};

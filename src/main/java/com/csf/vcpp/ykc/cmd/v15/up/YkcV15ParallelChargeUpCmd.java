@@ -2,6 +2,8 @@ package com.csf.vcpp.ykc.cmd.v15.up;
 
 import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.cmd.v15.down.YkcV15ParallelChargeDownCmd;
 import com.csf.vcpp.ykc.enums.FrameType;
@@ -13,6 +15,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
@@ -33,8 +37,12 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @ProtocolCmd(value = FrameType.PARALLEL_CHARGE, protocols = {V15, V16, V17, V18, V21})
 public class YkcV15ParallelChargeUpCmd extends YkcUpAckCmd {
 
-	public YkcV15ParallelChargeUpCmd(YkcV15ParallelChargeDownCmd parallelChargeDownCmd) {
+	private final UpstreamPublisherGateway publisher;
+
+	public YkcV15ParallelChargeUpCmd(YkcV15ParallelChargeDownCmd parallelChargeDownCmd,
+									 UpstreamPublisherGateway publisher) {
 		super(FrameType.PARALLEL_CHARGE, parallelChargeDownCmd, false);
+		this.publisher = publisher;
 	}
 
 	@Override
@@ -53,11 +61,32 @@ public class YkcV15ParallelChargeUpCmd extends YkcUpAckCmd {
 
 		data.setAccountNoBytes(accountNo);
 		data.setParallelSeqBytes(parallelSeq);
+		Map<String, Object> extra = new LinkedHashMap<>();
+		extra.put("startWay", startWay & 0xFF);
+		extra.put("needPassword", needPassword & 0xFF);
+		extra.put("accountNo", BcdUtil.bcdBytesToHex(accountNo));
+		extra.put("vin", vinText(vin));
+		extra.put("mainGunFlag", mainGunFlag & 0xFF);
+		extra.put("parallelSeq", BcdUtil.bcdBytesToHex(parallelSeq));
+		data.setExtra(extra);
 
 		log.info("    启动方式: {} 是否需要密码: {} 账号/物理卡号: {} VIN: {} 主辅枪标记: {} 并充序号: {}",
 				startWay, needPassword == 0x01 ? "需要" : "不需要",
 				BcdUtil.bcdBytesToHex(accountNo), vinText(vin), mainGunFlag,
 				BcdUtil.bcdBytesToHex(parallelSeq));
+	}
+
+	@Override
+	protected void afterParse(String versionLabel, YkcMsgData data) {
+		String deviceNo = BcdUtil.bcdBytesToHex(data.getDeviceNoBytes());
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", data.getGunNo() & 0xFF);
+		if (data.getExtra() != null) {
+			payload.putAll(data.getExtra());
+		}
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, UpstreamEvent.START_CHARGE_REQUEST, FrameType.PARALLEL_CHARGE.name(), payload);
 	}
 
 	@Override

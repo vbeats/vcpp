@@ -1,6 +1,8 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.cmd.v15.down.YkcV15BillingModelDownCmd;
 import com.csf.vcpp.ykc.enums.FrameType;
@@ -13,6 +15,9 @@ import io.netty.channel.Channel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
@@ -28,6 +33,8 @@ public class YkcV15BillingModelUpCmd extends YkcCmdExecutor { // 计费模型请
 	private final YkcV15BillingModelDownCmd ykcV15BillingModelDownCmd;
 
 	private final YkcDefaultBillingModelProvider billingModelProvider;
+
+	private final UpstreamPublisherGateway publisher;
 
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
@@ -45,6 +52,12 @@ public class YkcV15BillingModelUpCmd extends YkcCmdExecutor { // 计费模型请
 
 		log.info("【云快充】{} ⬆️ 计费模型请求 - 桩号: {} 计费模型编号: 0x{}", versionLabel, deviceNo,
 				Integer.toHexString(billingModelNo).toUpperCase());
+
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("deviceNo", deviceNo);
+		payload.put("billingModelNo", billingModelNo);
+		payload.put("versionLabel", versionLabel);
+		publisher.publishOps(deviceNo, UpstreamEvent.BILLING_MODEL_REQUEST, FrameType.BILLING_MODEL.name(), payload);
 
 		// todo 获取平台计费模型（apiClient），当前使用默认值
 		YkcVersion version = YkcVersion.of(versionLabel);

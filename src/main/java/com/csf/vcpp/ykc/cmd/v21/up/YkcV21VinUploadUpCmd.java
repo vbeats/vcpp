@@ -1,6 +1,8 @@
 package com.csf.vcpp.ykc.cmd.v21.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.utils.CP56Time2aUtil;
 import com.csf.vcpp.ykc.cmd.v21.down.YkcV21VinUploadAckDownCmd;
@@ -14,6 +16,8 @@ import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V21;
 
@@ -32,8 +36,12 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V21;
 @ProtocolCmd(value = FrameType.VIN_UPLOAD, protocols = {V21})
 public class YkcV21VinUploadUpCmd extends YkcUpAckCmd {
 
-	public YkcV21VinUploadUpCmd(YkcV21VinUploadAckDownCmd vinUploadAckDownCmd) {
+	private final UpstreamPublisherGateway publisher;
+
+	public YkcV21VinUploadUpCmd(YkcV21VinUploadAckDownCmd vinUploadAckDownCmd,
+								UpstreamPublisherGateway publisher) {
 		super(FrameType.VIN_UPLOAD, vinUploadAckDownCmd, false);
+		this.publisher = publisher;
 	}
 
 	@Override
@@ -43,9 +51,27 @@ public class YkcV21VinUploadUpCmd extends YkcUpAckCmd {
 		byte[] timeBytes = new byte[7];
 		body.readBytes(timeBytes);
 		LocalDateTime time = CP56Time2aUtil.decode(timeBytes);
+		String vin = new String(vinBytes, StandardCharsets.US_ASCII).replaceAll("\u0000+$", "");
 
-		log.info("    VIN: {} 上报时间: {}",
-				new String(vinBytes, StandardCharsets.US_ASCII).replaceAll("\u0000+$", ""), time);
+		Map<String, Object> extra = new LinkedHashMap<>();
+		extra.put("vin", vin);
+		extra.put("uploadTime", time == null ? null : time.toString());
+		data.setExtra(extra);
+
+		log.info("    VIN: {} 上报时间: {}", vin, time);
+	}
+
+	@Override
+	protected void afterParse(String versionLabel, YkcMsgData data) {
+		String deviceNo = BcdUtil.bcdBytesToHex(data.getDeviceNoBytes());
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", data.getGunNo() & 0xFF);
+		if (data.getExtra() != null) {
+			payload.putAll(data.getExtra());
+		}
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, UpstreamEvent.VIN_UPLOAD, FrameType.VIN_UPLOAD.name(), payload);
 	}
 
 	@Override
@@ -53,11 +79,9 @@ public class YkcV21VinUploadUpCmd extends YkcUpAckCmd {
 		// 鉴权成功标志(1B) + 交易流水号(16B BCD)
 		ByteBuf buf = Unpooled.buffer(17);
 		buf.writeByte(0x01); // 鉴权成功标志：0x01 成功
-		byte[] tradeNoBytes = new byte[16];
-		if (data.getTradeNo() != null && !data.getTradeNo().isEmpty()) {
-			byte[] bcd = BcdUtil.numStrToBcdBytes(data.getTradeNo());
-			System.arraycopy(bcd, 0, tradeNoBytes, 16 - bcd.length, bcd.length);
-		}
+		// 交易流水号固定 16B BCD（32 位），不足 32 位不补 0，写全 0 占位
+		byte[] tradeNoBytes = BcdUtil.isFixedNumeric(data.getTradeNo(), 16)
+			? BcdUtil.numStrToBcdBytes(data.getTradeNo()) : new byte[16];
 		buf.writeBytes(tradeNoBytes);
 		return buf.array();
 	}

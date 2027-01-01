@@ -25,8 +25,13 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V16;
 public class YkcV15TradeDownCmd extends YkcCmdExecutor { // 交易记录确认
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
+		if (!BcdUtil.isFixedNumeric(data.getTradeNo(), 16)) {
+			log.error("【云快充】{} 交易记录确认 交易流水号非法（须为 32 位数字，实为 {}），丢弃数据帧不响应: {}",
+				versionLabel, data.getTradeNo() == null ? 0 : data.getTradeNo().length(), data.getTradeNo());
+			return;
+		}
 		ByteBuf msgBody = Unpooled.buffer(17);
-		msgBody.writeBytes(BcdUtil.numStrToBcdBytes(data.getTradeNo()));
+		msgBody.writeBytes(BcdUtil.numStrToBcdBytes(data.getTradeNo())); // 交易流水号固定 16B BCD（32 位）
 		msgBody.writeByte(0x00); //0x00上传成功 0x01非法账单
 
 		ByteBuf res = YkcAckUtil.createAck(YkcVersion.of(versionLabel), data.getSequence(), data.getEncryptFlag(), FrameType.TRADE_ACK, msgBody);

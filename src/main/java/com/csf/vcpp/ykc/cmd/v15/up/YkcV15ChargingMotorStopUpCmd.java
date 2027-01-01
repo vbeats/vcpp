@@ -1,6 +1,8 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
@@ -12,6 +14,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
 @Service
@@ -19,6 +24,9 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @RequiredArgsConstructor
 @ProtocolCmd(value = FrameType.CHARGING_MOTOR_STOP, protocols = {V15, V16, V17, V18, V21})
 public class YkcV15ChargingMotorStopUpCmd extends YkcCmdExecutor { // 充电阶段充电机中止
+
+	private final UpstreamPublisherGateway publisher;
+
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
 		ByteBuf body = data.getMsgBody();
@@ -56,6 +64,14 @@ public class YkcV15ChargingMotorStopUpCmd extends YkcCmdExecutor { // 充电阶�
 				""",
 			versionLabel, tradeNo, deviceNo, gunNo, motorStopReason, motorFaultReason, motorErrorReason);
 
-
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("tradeNo", tradeNo);
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", gunNo & 0xFF);
+		payload.put("stopReason", motorStopReason);
+		payload.put("faultReason", motorFaultReason);
+		payload.put("errorReason", motorErrorReason);
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, UpstreamEvent.MOTOR_STOP, FrameType.CHARGING_MOTOR_STOP.name(), payload);
 	}
 }

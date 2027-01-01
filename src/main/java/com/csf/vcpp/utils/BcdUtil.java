@@ -105,6 +105,27 @@ public class BcdUtil {
         return ret;
     }
 
+    /**
+     * 校验字符串是否为指定字节长度的纯数字（如交易流水号固定 16 字节 BCD = 32 位数字）。
+     * 不满足时不做补 0 兼容，由调用方记录错误并丢弃该帧。
+     *
+     * @param str  待校验字符串
+     * @param size 期望字节长度（对应数字位数 = size * 2）
+     * @return 是否合法
+     */
+    public static boolean isFixedNumeric(String str, int size) {
+        if (str == null || str.length() != size * 2) {
+            return false;
+        }
+        for (int i = 0; i < str.length(); i++) {
+            char c = str.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static byte ascII2Bcd(byte asc) {
         if ((asc >= '0') && (asc <= '9'))
             return (byte) (asc - '0');

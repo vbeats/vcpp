@@ -2,6 +2,8 @@ package com.csf.vcpp.ykc.cmd.v15.up;
 
 import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
@@ -14,6 +16,8 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
@@ -22,6 +26,9 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @RequiredArgsConstructor
 @ProtocolCmd(value = FrameType.CHARGE_FINISH, protocols = {V15, V16, V17, V18, V21})
 public class YkcV15ChargeFinishUpCmd extends YkcCmdExecutor { // 充电结束
+
+	private final UpstreamPublisherGateway publisher;
+
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
 		ByteBuf body = data.getMsgBody();
@@ -77,5 +84,20 @@ public class YkcV15ChargeFinishUpCmd extends YkcCmdExecutor { // 充电结束
 				---------------------------------
 				""",
 			versionLabel, tradeNo, deviceNo, gunNo, soc, minVol, maxVol, minTemp, maxTemp, totalChargeTime, kwh, motorNo);
+
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("tradeNo", tradeNo);
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", gunNo & 0xFF);
+		payload.put("soc", soc & 0xFF);
+		payload.put("minCellVoltage", minVol);
+		payload.put("maxCellVoltage", maxVol);
+		payload.put("minTemp", minTemp);
+		payload.put("maxTemp", maxTemp);
+		payload.put("chargeMinutes", totalChargeTime);
+		payload.put("energy", kwh);
+		payload.put("motorNo", motorNo);
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, UpstreamEvent.CHARGE_FINISH, FrameType.CHARGE_FINISH.name(), payload);
 	}
 }

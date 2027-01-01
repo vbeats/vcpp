@@ -1,6 +1,8 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
 import com.csf.vcpp.ykc.executor.YkcCmdExecutor;
@@ -11,6 +13,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
 @Service
@@ -18,6 +23,9 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @RequiredArgsConstructor
 @ProtocolCmd(value = FrameType.ERROR, protocols = {V15, V16, V17, V18, V21})
 public class YkcV15ErrorUpCmd extends YkcCmdExecutor { // 错误报文
+
+	private final UpstreamPublisherGateway publisher;
+
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
 		ByteBuf body = data.getMsgBody();
@@ -125,6 +133,15 @@ public class YkcV15ErrorUpCmd extends YkcCmdExecutor { // 错误报文
 				---------------------------------
 				""",
 			versionLabel, tradeNo, deviceNo, gunNo, spn256000, getDesc(spn256000), spn2560AA, getDesc(spn2560AA), timeSync, getDesc(timeSync), chargePrepare, getDesc(chargePrepare), chargeStatus, getDesc(chargeStatus), stopCharge, getDesc(stopCharge), chargeStatistics, getDesc(chargeStatistics), bmsVin, getDesc(bmsVin), batteryChargeParams, getDesc(batteryChargeParams), bmsChargePrepare, getDesc(bmsChargePrepare), batteryChargeStatus, getDesc(batteryChargeStatus), batteryChargeRequirements, getDesc(batteryChargeRequirements), bmsStopCharge, getDesc(bmsStopCharge), bmsChargeStatistics, getDesc(bmsChargeStatistics));
+
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("tradeNo", tradeNo);
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", gunNo & 0xFF);
+		payload.put("errorHex", String.format("%02X%02X%02X%02X%02X%02X%02X%02X",
+			p1 & 0xFF, p2 & 0xFF, p3 & 0xFF, p4 & 0xFF, p5 & 0xFF, p6 & 0xFF, p7 & 0xFF, p8 & 0xFF));
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, UpstreamEvent.CHARGE_ERROR, FrameType.ERROR.name(), payload);
 	}
 
 	private String getDesc(byte status) {

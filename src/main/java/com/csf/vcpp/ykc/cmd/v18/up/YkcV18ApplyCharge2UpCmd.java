@@ -2,6 +2,8 @@ package com.csf.vcpp.ykc.cmd.v18.up;
 
 import cn.hutool.core.util.HexUtil;
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.ykc.cmd.v18.down.YkcV18ApplyCharge2DownCmd;
 import com.csf.vcpp.ykc.enums.FrameType;
@@ -14,6 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V18;
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V21;
@@ -35,8 +39,12 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.V21;
 @ProtocolCmd(value = FrameType.APPLY_CHARGE2, protocols = {V18, V21})
 public class YkcV18ApplyCharge2UpCmd extends YkcUpAckCmd {
 
-	public YkcV18ApplyCharge2UpCmd(YkcV18ApplyCharge2DownCmd applyCharge2DownCmd) {
+	private final UpstreamPublisherGateway publisher;
+
+	public YkcV18ApplyCharge2UpCmd(YkcV18ApplyCharge2DownCmd applyCharge2DownCmd,
+								   UpstreamPublisherGateway publisher) {
 		super(FrameType.APPLY_CHARGE2, applyCharge2DownCmd, false);
+		this.publisher = publisher;
 	}
 
 	@Override
@@ -51,10 +59,29 @@ public class YkcV18ApplyCharge2UpCmd extends YkcUpAckCmd {
 		body.readBytes(vin);                   // VIN码
 
 		data.setAccountNoBytes(accountNo);
+		Map<String, Object> extra = new LinkedHashMap<>();
+		extra.put("startWay", startWay & 0xFF);
+		extra.put("needPassword", needPassword & 0xFF);
+		extra.put("accountNo", BcdUtil.bcdBytesToHex(accountNo));
+		extra.put("vin", vinText(vin));
+		data.setExtra(extra);
 
 		log.info("    启动方式: {} 是否需要密码: {} 账号/物理卡号: {} VIN: {}",
 				startWay, needPassword == 0x01 ? "需要" : "不需要",
 				BcdUtil.bcdBytesToHex(accountNo), vinText(vin));
+	}
+
+	@Override
+	protected void afterParse(String versionLabel, YkcMsgData data) {
+		String deviceNo = BcdUtil.bcdBytesToHex(data.getDeviceNoBytes());
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("deviceNo", deviceNo);
+		payload.put("gunNo", data.getGunNo() & 0xFF);
+		if (data.getExtra() != null) {
+			payload.putAll(data.getExtra());
+		}
+		payload.put("versionLabel", versionLabel);
+		publisher.publishData(deviceNo, UpstreamEvent.START_CHARGE_REQUEST, FrameType.APPLY_CHARGE2.name(), payload);
 	}
 
 	@Override

@@ -1,6 +1,8 @@
 package com.csf.vcpp.ykc.cmd.v15.up;
 
 import com.csf.vcpp.annotation.ProtocolCmd;
+import com.csf.vcpp.upstream.UpstreamEvent;
+import com.csf.vcpp.upstream.UpstreamPublisherGateway;
 import com.csf.vcpp.utils.BcdUtil;
 import com.csf.vcpp.utils.CP56Time2aUtil;
 import com.csf.vcpp.ykc.enums.FrameType;
@@ -13,6 +15,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 
@@ -21,6 +25,8 @@ import static com.csf.vcpp.ykc.consts.YkcProtocolConst.*;
 @RequiredArgsConstructor
 @ProtocolCmd(value = FrameType.TIME_SYNC_ACK, protocols = {V15, V16, V17, V18, V21})
 public class YkcV15TimeSyncUpCmd extends YkcCmdExecutor { // 对时设置应答
+
+	private final UpstreamPublisherGateway publisher;
 
 	@Override
 	public void execute(Channel channel, String versionLabel, YkcMsgData data) {
@@ -37,5 +43,10 @@ public class YkcV15TimeSyncUpCmd extends YkcCmdExecutor { // 对时设置应答
 
 		log.info("【云快充】{} ⬆️ 对时设置应答: 桩号 {} 设备时间: {}", versionLabel, deviceNo, time);
 
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("deviceNo", deviceNo);
+		payload.put("deviceTime", time == null ? null : time.toString());
+		payload.put("versionLabel", versionLabel);
+		publisher.publishOps(deviceNo, UpstreamEvent.TIME_SYNC_RESULT, FrameType.TIME_SYNC_ACK.name(), payload);
 	}
 }

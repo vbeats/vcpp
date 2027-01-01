@@ -59,6 +59,8 @@ public abstract class YkcUpAckCmd extends YkcCmdExecutor {
 		data.setDeviceNoBytes(deviceNoBytes);
 		data.setGunNo(gunNo);
 
+		afterParse(versionLabel, data);
+
 		byte[] resultBytes = resultBytes(versionLabel, data);
 		data.setMsgBody(Unpooled.buffer(resultBytes.length).writeBytes(resultBytes));
 
@@ -66,6 +68,12 @@ public abstract class YkcUpAckCmd extends YkcCmdExecutor {
 				versionLabel, upFrameType.getDesc(), tradeNo, BcdUtil.bcdBytesToHex(deviceNoBytes), gunNo);
 
 		ackExecutor.execute(channel, versionLabel, data);
+	}
+
+	/**
+	 * 固定头与扩展字段解析完成、数据已回填至 {@code data} 后调用（应答下发前），子类可在此上送 MQ 事件
+	 */
+	protected void afterParse(String versionLabel, YkcMsgData data) {
 	}
 
 	/**

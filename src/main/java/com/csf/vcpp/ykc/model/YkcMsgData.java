@@ -49,4 +49,6 @@ public class YkcMsgData implements Serializable {
 	private byte[] accountNoBytes; // 账号/逻辑卡号 8字节（0x31/0xA1/0xA5 解析，0x32/0xA2/0xA6 回填）
 
 	private byte[] parallelSeqBytes; // 并充序号 6字节 BCD（0xA1 解析，0xA2 回填）
+
+	private java.util.Map<String, Object> extra; // 上行解析扩展字段（0x31/0xA5 启动方式等、0x50/0x4B 故障信息等）
 }

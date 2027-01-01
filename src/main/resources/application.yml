@@ -45,6 +45,26 @@ forest:
 vcpp:
   # 实例唯一 ID：K8s StatefulSet 下自动取 Pod 序号；非 K8s 下取环境变量 VCPP_ID，默认 0
   id: ${VCPP_ID:0}
+  # MQ 传输：rabbit 与 mqtt 二选一，禁止同时生效
+  mq:
+    type: ${VCPP_MQ_TYPE:rabbit}
+    mqtt:
+      url: ${VCPP_MQTT_URL:tcp://127.0.0.1:1883}
+      username: ${VCPP_MQTT_USERNAME:}
+      password: ${VCPP_MQTT_PASSWORD:}
+      qos: 1
+      keep-alive: 30
+      connection-timeout: 10
+      auto-startup: true
+      clean-start: true
+      session-expiry-seconds: 0
+      topic-prefix: vcpp
+      # 两个服务统一前缀，vcpp 实例 clientId = {prefix}-{vcpp.id}，默认 vcpp-0
+      client-id-prefix: vcpp
+      order-shared-group: vcpp-order
+      order-session-expiry-seconds: 86400
+      # 实例优雅退出时清理 broker 会话与订阅
+      clear-session-on-shutdown: true
   ykc15-port: 9847
   ykc16-port: 9848
   ykc17-port: 9849
