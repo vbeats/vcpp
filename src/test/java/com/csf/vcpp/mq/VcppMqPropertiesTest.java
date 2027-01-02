@@ -11,12 +11,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VcppMqPropertiesTest {
 
 	@Test
-	void defaultsToRabbit() {
+	void defaultsToNone() {
 		VcppMqProperties props = new VcppMqProperties();
 		props.afterPropertiesSet();
-		assertEquals("rabbit", props.getType());
-		assertTrue(props.isRabbit());
+		assertEquals("none", props.getType());
+		assertTrue(props.isNone());
+		assertFalse(props.isRabbit());
 		assertFalse(props.isMqtt());
+	}
+
+	@Test
+	void acceptsNoneRabbitAndMqtt() {
+		VcppMqProperties props = new VcppMqProperties();
+		props.setType("none");
+		assertDoesNotThrow(props::afterPropertiesSet);
+		assertTrue(props.isNone());
+
+		props.setType("rabbit");
+		assertDoesNotThrow(props::afterPropertiesSet);
+		assertTrue(props.isRabbit());
+
+		props.setType("mqtt");
+		props.getMqtt().setUrl("tcp://127.0.0.1:1883");
+		assertDoesNotThrow(props::afterPropertiesSet);
+		assertTrue(props.isMqtt());
 	}
 
 	@Test

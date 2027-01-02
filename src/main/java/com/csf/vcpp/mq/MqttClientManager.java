@@ -35,13 +35,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * vcpp 侧 MQTT 传输客户端（EMQX / MQTT 5）：连接、自动重连、订阅注册、发布、手动 ack 与退出资源销毁。
  * <ul>
  *   <li>clientId 格式：{@code {client-id-prefix}-{vcpp.id}}，默认前缀 {@code vcpp}；</li>
- *   <li>仅在 {@code vcpp.mq.type=mqtt} 时生效，与 RabbitMQ 传输互斥；</li>
+ *   <li>仅在 {@code vcpp.transfer.type=mqtt} 时生效，与 RabbitMQ 传输互斥；</li>
  *   <li>实例退出时取消重连、断开连接（可按配置清理 broker 会话/订阅）并关闭客户端。</li>
  * </ul>
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "vcpp.mq.type", havingValue = "mqtt")
+@ConditionalOnProperty(name = "vcpp.transfer.type", havingValue = "mqtt")
 public class MqttClientManager implements SmartLifecycle, InitializingBean, DisposableBean {
 
 	@FunctionalInterface

@@ -195,7 +195,7 @@ Netty 读事件 (ByteBuf，先 retain 再交异步线程)
 | `vcpp.data` | ⬆️ 发布 | — | 充电实时数据 / 运营信息 |
 | `vcpp.order` | ⬆️ 发布 | — | 交易记录 |
 
-- 传输二选一：`vcpp.mq.type=rabbit`（默认）或 `mqtt`，禁止同时生效。`mqtt` 模式停用全部 RabbitMQ 拓扑/监听器/发布器，改用 Paho MQTT 5 接入 EMQX，topic 为 `vcpp/cmd`、`vcpp/data`、`vcpp/order`（交易记录平台侧使用共享订阅 `$share/{order-shared-group}/vcpp/order`），clientId 为 `{client-id-prefix}-{vcpp.id}`（默认前缀 `vcpp`）。公共解析与消息构造在 `com.csf.vcpp.mq` 的 `PlatformCmdDispatcher`、`UpstreamMessageFactory`。
+- 传输三选一：`vcpp.transfer.type=none`（默认，离线运行）/ `rabbit` / `mqtt`，禁止同时生效。`none` 不注册任何 MQ 传输 Bean（无上行发布器、无平台指令监听器/订阅器），`UpstreamPublisherGateway` 退化为空实现（不对外发送数据，也不接收平台指令）；设备 TCP 接入不受影响。`mqtt` 模式停用全部 RabbitMQ 拓扑/监听器/发布器，改用 Paho MQTT 5 接入 EMQX，topic 为 `vcpp/cmd`、`vcpp/data`、`vcpp/order`（交易记录平台侧使用共享订阅 `$share/{order-shared-group}/vcpp/order`），clientId 为 `{client-id-prefix}-{vcpp.id}`（默认前缀 `vcpp`）。公共解析与消息构造在 `com.csf.vcpp.mq` 的 `PlatformCmdDispatcher`、`UpstreamMessageFactory`。
 - 实例退出时释放资源：MQTT 客户端取消重连、按配置清理 broker 会话/订阅并关闭客户端；RabbitMQ 实例指令队列由 `autoDelete` 删除。
 
 ### 3.6 计费模型（价格模型）

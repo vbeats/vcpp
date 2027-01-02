@@ -45,9 +45,9 @@ forest:
 vcpp:
   # 实例唯一 ID：K8s StatefulSet 下自动取 Pod 序号；非 K8s 下取环境变量 VCPP_ID，默认 0
   id: ${VCPP_ID:0}
-  # MQ 传输：rabbit 与 mqtt 二选一，禁止同时生效
-  mq:
-    type: ${VCPP_MQ_TYPE:rabbit}
+  # MQ 传输：none（默认，离线运行，不上报数据也不接收平台指令）/ rabbit / mqtt 三选一，禁止同时生效
+  transfer:
+    type: ${VCPP_TRANSFER_TYPE:none}
     mqtt:
       url: ${VCPP_MQTT_URL:tcp://127.0.0.1:1883}
       username: ${VCPP_MQTT_USERNAME:}

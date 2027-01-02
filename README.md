@@ -50,9 +50,17 @@ BillingSection : 有序集合 (尖峰平谷 或 自由定价 顺序)
 BillingModel: 48时段对应电价, 起止时间 + BillingSection集合对应索引
 ```
 
-## 消息通信（RabbitMQ / MQTT 二选一）
+## 消息通信（none / RabbitMQ / MQTT 三选一）
 
-传输方式由 `vcpp.mq.type` 决定：`rabbit`（默认）或 `mqtt`，二选一互斥（未知值启动失败）。公共解析/消息构造在传输无关层（`PlatformCmdDispatcher`、`UpstreamMessageFactory`），RabbitMQ 与 MQTT 只做传输适配与手动 ack。
+传输方式由 `vcpp.transfer.type` 决定：`none`（默认，离线运行）、`rabbit` 或 `mqtt`，三选一互斥（未知值启动失败）。
+
+| `vcpp.transfer.type` | 行为 |
+| --- | --- |
+| `none`（默认） | 离线运行：不注册任何 MQ 传输实现，不对外发送数据（`vcpp.data` / `vcpp.order` 无输出），也不接收平台下发指令（`vcpp.cmd` 无消费者）；设备 TCP 接入与协议处理正常 |
+| `rabbit` | 启用 RabbitMQ 拓扑、指令监听器与上行发布器 |
+| `mqtt` | 启用 Paho MQTT 5 客户端，订阅/发布对应 topic |
+
+公共解析/消息构造在传输无关层（`PlatformCmdDispatcher`、`UpstreamMessageFactory`），RabbitMQ 与 MQTT 只做传输适配与手动 ack。
 
 ### RabbitMQ
 
@@ -83,7 +91,7 @@ vcpp 自身声明三个 fanout 交换机与实例消费队列（无路由键）�
 
 ### MQTT（EMQX，MQTT 5）
 
-`vcpp.mq.type=mqtt` 时启用（Paho MQTT v5 客户端），与 RabbitMQ 互斥：
+`vcpp.transfer.type=mqtt` 时启用（Paho MQTT v5 客户端），与 RabbitMQ 互斥：
 
 | Topic | 方向 | 发布方 | vcpp 行为 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -95,15 +103,15 @@ vcpp 自身声明三个 fanout 交换机与实例消费队列（无路由键）�
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `vcpp.mq.mqtt.url` | `tcp://127.0.0.1:1883` | EMQX/MQTT broker 地址 |
-| `vcpp.mq.mqtt.username` / `password` | 空 | 认证信息（可按部署环境用环境变量覆盖） |
-| `vcpp.mq.mqtt.qos` | `1` | 发布/订阅 QoS |
-| `vcpp.mq.mqtt.topic-prefix` | `vcpp` | Topic 前缀，最终为 `{prefix}/cmd|data|order` |
-| `vcpp.mq.mqtt.client-id-prefix` | `vcpp` | 两个服务统一前缀 |
+| `vcpp.transfer.mqtt.url` | `tcp://127.0.0.1:1883` | EMQX/MQTT broker 地址 |
+| `vcpp.transfer.mqtt.username` / `password` | 空 | 认证信息（可按部署环境用环境变量覆盖） |
+| `vcpp.transfer.mqtt.qos` | `1` | 发布/订阅 QoS |
+| `vcpp.transfer.mqtt.topic-prefix` | `vcpp` | Topic 前缀，最终为 `{prefix}/cmd|data|order` |
+| `vcpp.transfer.mqtt.client-id-prefix` | `vcpp` | 两个服务统一前缀 |
 | vcpp 实例 clientId | `vcpp-0` | 格式 `{client-id-prefix}-{vcpp.id}`（`vcpp.id` 规则同 RabbitMQ 实例 ID），重启保持不变 |
-| `vcpp.mq.mqtt.order-shared-group` | `vcpp-order` | 平台竞争消费 `vcpp/order` 的共享订阅组名 |
-| `vcpp.mq.mqtt.auto-startup` | `true` | 应用启动时是否自动连接 broker |
-| `vcpp.mq.mqtt.clear-session-on-shutdown` | `true` | 实例退出时是否清理 broker 会话与订阅 |
+| `vcpp.transfer.mqtt.order-shared-group` | `vcpp-order` | 平台竞争消费 `vcpp/order` 的共享订阅组名 |
+| `vcpp.transfer.mqtt.auto-startup` | `true` | 应用启动时是否自动连接 broker |
+| `vcpp.transfer.mqtt.clear-session-on-shutdown` | `true` | 实例退出时是否清理 broker 会话与订阅 |
 
 实例退出资源销毁：
 

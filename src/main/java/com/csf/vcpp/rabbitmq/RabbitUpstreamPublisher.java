@@ -15,13 +15,13 @@ import org.springframework.stereotype.Service;
  * 上行数据上报 RabbitMQ 实现：以 JSON 字符串投递到 fanout 交换机，由使用方自行声明队列绑定消费。
  * <p>
  * 实时数据 / 运营信息 -> {@value RabbitConfig#EXCHANGE_DATA}；交易记录 -> {@value RabbitConfig#EXCHANGE_ORDER}。
- * 消息体构造统一委托 {@link UpstreamMessageFactory}，与 MQTT 实现保持一致；仅在 {@code vcpp.mq.type=rabbit}（缺省）时生效。
+ * 消息体构造统一委托 {@link UpstreamMessageFactory}，与 MQTT 实现保持一致；仅在 {@code vcpp.transfer.type=rabbit} 时生效。
  * </p>
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "vcpp.mq.type", havingValue = "rabbit", matchIfMissing = true)
+@ConditionalOnProperty(name = "vcpp.transfer.type", havingValue = "rabbit")
 public class RabbitUpstreamPublisher implements UpstreamPublisher {
 
 	private final RabbitTemplate rabbitTemplate;

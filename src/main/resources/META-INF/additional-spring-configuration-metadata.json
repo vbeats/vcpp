@@ -1,0 +1,29 @@
+{
+  "properties": [
+    {
+      "name": "vcpp.transfer.type",
+      "type": "java.lang.String",
+      "description": "MQ 传输方式：none / rabbit / mqtt，三选一互斥。",
+      "defaultValue": "none"
+    }
+  ],
+  "hints": [
+    {
+      "name": "vcpp.transfer.type",
+      "values": [
+        {
+          "value": "none",
+          "description": "离线运行：不对外发送数据，也不接收平台指令（默认）"
+        },
+        {
+          "value": "rabbit",
+          "description": "RabbitMQ 传输：消费 vcpp.cmd，发布 vcpp.data / vcpp.order"
+        },
+        {
+          "value": "mqtt",
+          "description": "EMQX MQTT 5 传输：订阅 vcpp/cmd，发布 vcpp/data / vcpp/order"
+        }
+      ]
+    }
+  ]
+}

@@ -14,14 +14,14 @@ import org.springframework.stereotype.Service;
  * RabbitMQ 下行指令适配器：消费当前实例的 {@code vcpp.queue.{id}} 队列，
  * 业务解析与分发统一委托给 {@link PlatformCmdDispatcher}，本类只负责传输与手动 ack。
  * <p>
- * 仅在 {@code vcpp.mq.type=rabbit}（缺省）时生效。
+ * 仅在 {@code vcpp.transfer.type=rabbit} 时生效。
  * </p>
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 @DependsOn({"appConfig", "rabbitConfig"})
-@ConditionalOnProperty(name = "vcpp.mq.type", havingValue = "rabbit", matchIfMissing = true)
+@ConditionalOnProperty(name = "vcpp.transfer.type", havingValue = "rabbit")
 public class PlatformCmdListener {
 
 	private final PlatformCmdDispatcher dispatcher;

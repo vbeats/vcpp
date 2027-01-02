@@ -14,12 +14,12 @@ import java.nio.charset.StandardCharsets;
  * 上行数据上报 MQTT 实现：实时数据/运营信息发布到 {@code vcpp/data}，交易记录发布到 {@code vcpp/order}。
  * 两类消息均不设置消息过期（允许平台离线期间适当积压）；仅下发指令按 30 秒过期视为无效消息。
  * 消息体复用 {@link UpstreamMessageFactory}，与 RabbitMQ 完全一致。
- * 仅在 {@code vcpp.mq.type=mqtt} 时生效。
+ * 仅在 {@code vcpp.transfer.type=mqtt} 时生效。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "vcpp.mq.type", havingValue = "mqtt")
+@ConditionalOnProperty(name = "vcpp.transfer.type", havingValue = "mqtt")
 public class MqttUpstreamPublisher implements UpstreamPublisher {
 
 	private final VcppMqProperties properties;

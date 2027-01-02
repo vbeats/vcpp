@@ -16,12 +16,12 @@ import java.util.Map;
 /**
  * RabbitMQ 拓扑声明（全部 fanout，无路由键），上层平台由使用方自行实现。
  * <p>
- * 仅在 {@code vcpp.mq.type=rabbit}（缺省）时生效，与 MQTT 传输互斥。
+ * 仅在 {@code vcpp.transfer.type=rabbit} 时生效，与 MQTT / none（离线运行）互斥。
  * </p>
  */
 @Configuration
 @DependsOn("appConfig")
-@ConditionalOnProperty(name = "vcpp.mq.type", havingValue = "rabbit", matchIfMissing = true)
+@ConditionalOnProperty(name = "vcpp.transfer.type", havingValue = "rabbit")
 public class RabbitConfig {
 
 	/** 指令下发交换机 */
